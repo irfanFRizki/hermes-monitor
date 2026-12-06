@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0d10">
+<title>Hermes Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0d10;--panel:#11161b;--panel2:#161d24;--line:#1f2a33;--tx:#d8e2ea;--dim:#6c7d8b;
+--g:#39ff88;--c:#35d0ff;--y:#ffcf4a;--r:#ff4d5e;
+--mono:'Space Mono',ui-monospace,Menlo,monospace;--sans:'DM Sans',system-ui,sans-serif;
+--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:var(--sans);overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;padding-top:var(--safe-t)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:700 13px var(--mono);letter-spacing:.12em;color:var(--g)}
+header h1 span{color:var(--dim);font-weight:400}
+.links{display:flex;gap:12px;font:400 11px var(--mono);color:var(--dim)}
+.links i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#37444f;margin-right:5px}
+.links .ok i{background:var(--g);box-shadow:0 0 8px var(--g)}
+.links .bad i{background:var(--r);box-shadow:0 0 8px var(--r)}
+.links .demo i{background:var(--y);box-shadow:0 0 8px var(--y)}
+main{flex:1;overflow-y:auto;overflow-x:hidden;position:relative}
+.view{display:none;padding:12px 14px 20px}
+.view.on{display:block}
+#v-office{padding:0}
+canvas{display:block;width:100%;touch-action:pan-y}
+nav{display:flex;border-top:1px solid var(--line);background:#0c1115;padding-bottom:var(--safe-b)}
+nav button{flex:1;background:none;border:0;color:var(--dim);padding:11px 0 9px;font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+nav button svg{display:block;margin:0 auto 4px;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav button.on{color:var(--g)}
+.legend{display:flex;gap:14px;padding:8px 14px;font:400 10px var(--mono);color:var(--dim);flex-wrap:wrap}
+.legend b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+/* cards */
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc,#37444f)}
+.card.working{border-color:#1d4a35;box-shadow:0 0 0 1px rgba(57,255,136,.08),0 0 24px rgba(57,255,136,.06) inset}
+.card.error{border-color:#5a2029}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.name{font:700 15px var(--sans)}
+.role{font:400 11px var(--mono);color:var(--dim);margin-top:2px}
+.pill{font:700 10px var(--mono);letter-spacing:.06em;padding:4px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.working{color:var(--g);border-color:#1d4a35}.pill.working i{animation:pulse 1s infinite}
+.pill.idle{color:var(--c);border-color:#17414d}
+.pill.error{color:var(--r);border-color:#5a2029}.pill.error i{animation:pulse .5s infinite}
+.pill.offline{color:#55636e}
+@keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+.say{margin:10px 0 8px;font:400 12px/1.4 var(--mono);color:#9fb3c2;background:#0c1115;border-radius:8px;padding:8px 10px;min-height:34px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat small{display:block;font:400 9px var(--mono);color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.stat b{font:700 14px var(--mono)}
+.spark{width:100%;height:34px;margin-top:8px}
+/* router */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi small{font:400 9px var(--mono);color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.kpi b{display:block;font:700 20px var(--mono);margin-top:4px;color:var(--c)}
+h2{font:700 11px var(--mono);letter-spacing:.14em;color:var(--dim);margin:16px 0 8px;text-transform:uppercase}
+.prov{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.bar{height:6px;background:#0c1115;border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:4px;transition:width .6s}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:400 10px var(--mono);padding:4px 7px;border-radius:6px;background:#0c1115;border:1px solid var(--line);color:var(--dim)}
+.chip.ok{border-color:#1d4a35;color:var(--g)}.chip.err{border-color:#5a2029;color:var(--r)}
+/* settings */
+label{display:block;font:700 10px var(--mono);letter-spacing:.1em;color:var(--dim);margin:14px 0 6px;text-transform:uppercase}
+input[type=text],input[type=password],input[type=number]{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:12px;font:400 13px var(--mono)}
+input:focus{outline:1px solid var(--g)}
+.sw{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:14px;font:500 14px var(--sans)}
+.sw input{width:42px;height:24px;accent-color:var(--g)}
+.btn{width:100%;margin-top:14px;background:var(--g);color:#04120a;border:0;border-radius:10px;padding:13px;font:700 12px var(--mono);letter-spacing:.1em}
+.btn.alt{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.note{font:400 11px/1.5 var(--mono);color:var(--dim);margin-top:10px}
+#msg{font:400 11px/1.5 var(--mono);margin-top:10px;white-space:pre-wrap}
+.empty{padding:40px 10px;text-align:center;color:var(--dim);font:400 12px/1.6 var(--mono)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>HERMES<span>/</span>MONITOR</h1>
+    <div class="links"><span id="lh"><i></i>hermes</span><span id="lr"><i></i>9router</span></div>
+  </header>
+  <main>
+    <section class="view on" id="v-office">
+      <canvas id="cv"></canvas>
+      <div class="legend">
+        <span><b style="background:var(--g)"></b>bekerja</span>
+        <span><b style="background:var(--c)"></b>standby</span>
+        <span><b style="background:var(--r)"></b>error</span>
+        <span><b style="background:#55636e"></b>offline</span>
+      </div>
+    </section>
+    <section class="view" id="v-cards"><div class="grid" id="cards"></div></section>
+    <section class="view" id="v-router">
+      <div class="kpis" id="kpis"></div>
+      <h2>Provider</h2><div id="provs"></div>
+      <h2>Request terakhir</h2><div class="chips" id="recent"></div>
+    </section>
+    <section class="view" id="v-set">
+      <div class="sw"><span>Mode demo (data simulasi)</span><input type="checkbox" id="c-demo"></div>
+      <label>URL dashboard Hermes</label>
+      <input type="text" id="c-hurl" placeholder="http://192.168.1.1:9119" autocapitalize="off" autocorrect="off">
+      <label>Token Hermes (opsional)</label>
+      <input type="password" id="c-htok">
+      <label>URL 9router</label>
+      <input type="text" id="c-rurl" placeholder="http://192.168.1.1:20128" autocapitalize="off" autocorrect="off">
+      <label>Token / API key 9router (opsional)</label>
+      <input type="password" id="c-rtok">
+      <label>Interval refresh (detik)</label>
+      <input type="number" id="c-int" min="1" max="60">
+      <button class="btn" id="b-save">SIMPAN &amp; TERAPKAN</button>
+      <button class="btn alt" id="b-test">TES KONEKSI</button>
+      <div id="msg"></div>
+      <p class="note">Hermes: jalankan <b>hermes dashboard --host 0.0.0.0</b> di Raspi. 9router biasanya di port 20128. Keduanya dipanggil langsung dari HP lewat jaringan WiFi yang sama.</p>
+    </section>
+  </main>
+  <nav id="nav">
+    <button data-t="office" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Kantor</button>
+    <button data-t="cards"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Agen</button>
+    <button data-t="router"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Router</button>
+    <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Setelan</button>
+  </nav>
+</div>
+
+<script>
+'use strict';
+/* ================= util & state ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n))};
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+const toMs=v=>{if(v==null)return 0;if(typeof v==='number')return v<1e12?v*1000:v;const t=Date.parse(v);return isNaN(t)?0:t};
+const COL={working:'#39ff88',idle:'#35d0ff',error:'#ff4d5e',offline:'#55636e'};
+
+const DEF={demo:true,hurl:'',htok:'',rurl:'',rtok:'',int:7};
+function loadCfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('hm_cfg')||'{}'))}catch(e){return {...DEF}}}
+function saveCfg(){try{localStorage.setItem('hm_cfg',JSON.stringify(S.cfg))}catch(e){}}
+
+const S={cfg:loadCfg(),tab:'office',agents:new Map(),
+  router:{req:0,tin:0,tout:0,cost:0,rpm:0,providers:[],recent:[],lastKey:null},
+  link:{h:'demo',r:'demo'},packets:[],flash:{}};
+
+/* ================= demo engine ================= */
+const DEMO_AGENTS=[
+  ['manajer','asisten gudang','gemini/2.5-flash'],['gas-dev','Apps Script & Sheets','kr/claude-sonnet-4.5'],
+  ['reviewer','cek kode (read-only)','if/kimi-k2-thinking'],['android-dev','aplikasi Android','kr/claude-sonnet-4.5'],
+  ['openwrt','router Raspi 4B','glm/glm-4.6'],['rea','agency_agents','gemini/2.5-flash']];
+const DEMO_TOOLS=['membaca Sheets PL MLN…','menjalankan terminal: opkg update','menulis Code.gs','git push origin main','mencari di web…','menganalisis log watchdog','membuat laporan stok','review diff 214 baris','build APK via Actions','mengirim pesan ke Telegram'];
+const DEMO_PROV=[['kiro','kr'],['iflow','if'],['gemini','gemini'],['glm','glm'],['openrouter','or']];
+function demoInit(){
+  S.agents.clear();
+  DEMO_AGENTS.forEach(([n,r,m],i)=>S.agents.set(n,{id:n,name:n,role:r,state:i<2?'working':'idle',model:m,tokens:rnd(8e3,9e4)|0,msgs:rnd(4,60)|0,
+    tool:i<2?pick(DEMO_TOOLS):'',last:Date.now(),hist:Array.from({length:30},()=>rnd(0,900)|0),until:Date.now()+rnd(3e3,9e3),errUntil:0}));
+  S.router.providers=DEMO_PROV.map(([n,p])=>({id:n,name:n,prefix:p,state:'idle',reqs:rnd(20,300)|0,quota:rnd(25,95)|0,latency:rnd(300,1800)|0}));
+  S.router.req=1280;S.router.tin=412e3;S.router.tout=98e3;S.router.cost=3.42;S.router.recent=[];
+}
+function demoTick(){
+  const now=Date.now();let busy=0;
+  for(const a of S.agents.values()){
+    if(a.state==='error'&&now>a.errUntil){a.state='idle';a.until=now+rnd(2e3,6e3)}
+    if(now>a.until){
+      if(a.state==='working'){a.state='idle';a.tool='';a.until=now+rnd(3e3,10e3)}
+      else if(a.state==='idle'){a.state='working';a.tool=pick(DEMO_TOOLS);a.until=now+rnd(5e3,14e3)}
+    }
+    if(a.state==='working'){busy++;
+      const d=rnd(80,900)|0;a.tokens+=d;a.hist.push(d);if(Math.random()<.35)a.msgs++;
+      if(Math.random()<.55)demoRequest(a);
+    }else a.hist.push(0);
+    if(a.hist.length>30)a.hist.shift();
+    a.last=a.state==='working'?now:a.last;
+  }
+  const rp=S.router.providers;rp.forEach(p=>{if(p.state==='active'&&Date.now()-(S.flash[p.id]||0)>1500)p.state='idle'});
+  S.router.rpm=Math.round(busy*rnd(4,9));
+}
+function demoRequest(a){
+  const p=pick(S.router.providers);const err=Math.random()<.06;
+  const tin=rnd(300,4000)|0,tout=rnd(50,900)|0,lat=rnd(300,2600)|0;
+  p.reqs++;p.latency=lat;p.state=err?'error':'active';p.quota=Math.max(2,p.quota-rnd(0,.4));
+  S.router.req++;S.router.tin+=tin;S.router.tout+=tout;S.router.cost+=(tin+tout)*0.000003;
+  S.router.recent.unshift({prov:p.name,model:a.model,status:err?429:200,lat,tok:tin+tout});S.router.recent.length=Math.min(S.router.recent.length,24);
+  if(err&&Math.random()<.5){a.state='error';a.tool='429: rate limit, fallback…';a.errUntil=Date.now()+rnd(3e3,5e3)}
+  spawnPacket(a.id,p.name,err);
+}
+
+/* ================= live adapters ================= */
+async function jget(base,path,token){
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
+  try{const h={Accept:'application/json'};if(token)h.Authorization='Bearer '+token;
+    const r=await fetch(base.replace(/\/+$/,'')+path,{headers:h,signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  finally{clearTimeout(to)}
+}
+const arr=x=>Array.isArray(x)?x:(x&&(x.sessions||x.items||x.data||x.details||x.requests||x.jobs))||[];
+const num=(o,...k)=>{for(const x of k)if(o&&o[x]!=null&&!isNaN(+o[x]))return +o[x];return 0};
+
+async function pollHermes(){
+  const base=S.cfg.hurl;if(!base){S.link.h='off';return}
+  try{
+    const [st,se]=await Promise.all([jget(base,'/api/status',S.cfg.htok).catch(()=>null),jget(base,'/api/sessions',S.cfg.htok)]);
+    const now=Date.now(),groups=new Map();
+    for(const s of arr(se)){
+      const prof=s.profile||s.agent||s.source||s.platform||'hermes';
+      const last=toMs(s.last_active||s.updated_at||s.last_message_at||s.ended_at||s.started_at);
+      const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false};
+      g.tokens+=num(s,'total_tokens','token_count')||(num(s,'input_tokens')+num(s,'output_tokens'));
+      g.msgs+=num(s,'message_count','messages','n_messages');
+      if(last>=g.last){g.last=last;g.model=s.model||g.model;g.preview=s.preview||s.title||g.preview;g.err=/err|fail/i.test(s.status||s.end_reason||'')}
+      groups.set(prof,g);
+    }
+    const gwDown=st&&st.gateway_running===false;
+    const seen=new Set();
+    for(const [name,g] of groups){seen.add(name);
+      let a=S.agents.get(name);const prevTok=a?a.tokens:g.tokens;
+      if(!a){a={id:name,name,role:'sesi Hermes',hist:[],msgs:0,tokens:0};S.agents.set(name,a)}
+      const age=now-g.last;
+      a.state=gwDown?'offline':g.err&&age<6e4?'error':age<20e3?'working':'idle';
+      a.model=g.model;a.tokens=g.tokens;a.msgs=g.msgs;a.last=g.last;a.tool=g.preview;
+      a.hist.push(Math.max(0,g.tokens-prevTok));if(a.hist.length>30)a.hist.shift();
+    }
+    for(const k of [...S.agents.keys()])if(!seen.has(k))S.agents.delete(k);
+    S.link.h='ok';
+  }catch(e){S.link.h='bad';S.hErr=e.message}
+}
+async function pollRouter(){
+  const base=S.cfg.rurl;if(!base){S.link.r='off';return}
+  try{
+    const [st,rd,an]=await Promise.all([jget(base,'/api/usage/stats?period=24h',S.cfg.rtok).catch(()=>jget(base,'/api/usage/stats',S.cfg.rtok).catch(()=>null)),
+      jget(base,'/api/usage/request-details?page=1&pageSize=20',S.cfg.rtok).catch(()=>null),
+      jget(base,'/api/analytics/usage',S.cfg.rtok).catch(()=>null)]);
+    const usage=st||an;if(!usage)throw new Error('usage endpoints unavailable');
+    const R=S.router;
+    R.req=num(usage,'totalRequests','total_requests','requests');
+    R.tin=num(usage,'totalPromptTokens','promptTokens','inputTokens','prompt_tokens');
+    R.tout=num(usage,'totalCompletionTokens','completionTokens','outputTokens','completion_tokens');
+    R.cost=num(usage,'totalCost','cost','costEstimate');
+    const bp=usage.byProvider||usage.by_provider||usage.providers||{};
+    const list=Array.isArray(bp)?bp:Object.entries(bp).map(([k,v])=>({name:k,...(typeof v==='object'?v:{requests:v})}));
+    const old=new Map(R.providers.map(p=>[p.id,p]));
+    R.providers=list.map(p=>{const id=p.name||p.provider||p.id;const o=old.get(id)||{};
+      return {id,name:id,reqs:num(p,'requests','totalRequests','count'),quota:p.quota!=null?+p.quota:(o.quota!=null?o.quota:-1),latency:num(p,'avgLatency','latency')||o.latency||0,state:o.state||'idle'}});
+    const rec=arr(rd).slice(0,24).map(r=>({prov:r.provider||r.providerId||'?',model:r.model||'',status:+(r.status||r.statusCode||200),lat:num(r,'latency','latencyMs','duration'),tok:num(r,'totalTokens','tokens')||(num(r,'promptTokens','prompt_tokens')+num(r,'completionTokens','completion_tokens')),key:r.id||r.timestamp||r.createdAt}));
+    if(rec.length){
+      const newest=rec[0].key;
+      if(R.lastKey&&newest!==R.lastKey){
+        for(const r of rec){if(r.key===R.lastKey)break;
+          const act=[...S.agents.values()].filter(a=>a.state==='working');
+          spawnPacket((act.length?pick(act):pick([...S.agents.values()]||[{id:''}])||{id:''}).id,r.prov,r.status>=400)}
+      }
+      R.lastKey=newest;R.recent=rec;
+    }
+    R.rpm=R.recent.filter(r=>true).length?Math.min(R.recent.length,20):0;
+    S.link.r='ok';
+  }catch(e){S.link.r='bad';S.rErr=e.message}
+}
+
+/* ================= polling loop ================= */
+let pollTimer=null;
+function restart(){
+  clearInterval(pollTimer);S.packets=[];
+  if(S.cfg.demo){S.link.h=S.link.r='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
+  S.agents.clear();S.router.providers=[];S.router.recent=[];S.router.lastKey=null;
+  const go=async()=>{await Promise.all([pollHermes(),pollRouter()]);renderData()};
+  go();pollTimer=setInterval(go,Math.max(1,S.cfg.int)*1000);
+}
+
+/* ================= packets ================= */
+function spawnPacket(agentId,provName,err){
+  if(S.packets.length>40)return;
+  S.packets.push({a:agentId,p:provName,t:0,err:!!err,sp:rnd(.45,.7)});
+}
+
+/* ================= office canvas ================= */
+const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1,lay=null;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,3);W=cv.parentElement.clientWidth;
+  H=Math.max(440,Math.min(window.innerHeight-170,640));
+  cv.width=W*DPR;cv.height=H*DPR;cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);lay=null;
+}
+function layout(){
+  const list=[...S.agents.values()].sort((a,b)=>a.name.localeCompare(b.name)).slice(0,6);
+  const cols=W<300?2:3,rows=Math.max(1,Math.ceil(list.length/cols)),zoneH=H*.54,cw=W/cols,ch=zoneH/Math.max(rows,2);
+  const pos={};list.forEach((a,i)=>{pos[a.id]={x:cw*(i%cols)+cw/2,y:34+ch*Math.floor(i/cols)+ch*.58}});
+  const hub={x:W/2,y:H*.66};
+  const pr=S.router.providers.slice(0,6),pp={};
+  pr.forEach((p,i)=>{pp[p.name]={x:W*(i+.5)/pr.length,y:H*.9,p}});
+  return {list,pos,hub,pp,u:Math.max(2,Math.min(3.4,cw/48)),key:list.map(a=>a.id).join()+'|'+pr.map(p=>p.name).join()};
+}
+function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill()}
+function drawAgent(a,c,u,t){
+  const col=COL[a.state]||COL.idle,h=hue(a.name),skin='#f1c9a5',hair=`hsl(${h},55%,38%)`,shirt=`hsl(${(h+40)%360},45%,${a.state==='offline'?25:42}%)`;
+  const work=a.state==='working',err=a.state==='error',off=a.state==='offline',idle=a.state==='idle';
+  ctx.save();ctx.globalAlpha=off?.45:1;
+  const sh=err?Math.sin(t*40)*u*.5:0,bob=work?Math.sin(t*9+h)*u*.35:idle?Math.sin(t*1.4+h)*u*.3:0,cx=c.x+sh,cy=c.y;
+  // glow
+  if(work||err){const g=ctx.createRadialGradient(cx,cy,u*2,cx,cy,u*16);g.addColorStop(0,col+'33');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(cx-u*16,cy-u*16,u*32,u*32)}
+  // chair + body
+  rr(cx-u*5.5,cy-u*3+bob,u*8,u*7,u*1.5,shirt);
+  // head
+  rr(cx-u*5,cy-u*10+bob,u*7,u*7,u*1.6,skin);
+  rr(cx-u*5.4,cy-u*10.6+bob,u*7.8,u*3,u*1.4,hair);
+  ctx.fillStyle='#10161b';
+  if(idle||off){ctx.fillRect(cx-u*3.7,cy-u*6.3+bob,u*1.6,u*.5);ctx.fillRect(cx-u*1,cy-u*6.3+bob,u*1.6,u*.5)}
+  else{const bl=(Math.sin(t*3+h)>.96)?.3:1.2;ctx.fillRect(cx-u*3.7,cy-u*6.6+bob,u*1.2,u*bl);ctx.fillRect(cx-u*.9,cy-u*6.6+bob,u*1.2,u*bl)}
+  if(err){ctx.fillRect(cx-u*2.6,cy-u*4.6+bob,u*2.4,u*.6)}
+  // desk
+  rr(cx-u*10,cy+u*1.5,u*21,u*5,u*1,'#1b252d');ctx.fillStyle=col+(off?'44':'aa');ctx.fillRect(cx-u*10,cy+u*1.5,u*21,u*.5);
+  // arms
+  if(work){ctx.fillStyle=skin;const k=Math.sin(t*14+h)>0;ctx.fillRect(cx-u*3.5,cy+u*(k?.4:.9),u*1.8,u*1.3);ctx.fillRect(cx-u*.5,cy+u*(k?.9:.4),u*1.8,u*1.3)}
+  // monitor
+  const mx=cx+u*2.5,my=cy-u*7;
+  rr(mx,my,u*9,u*7.5,u*1,'#0c1115');rr(mx+u*3.6,my+u*7.5,u*1.8,u*1.5,0,'#0c1115');
+  ctx.fillStyle=work?`hsl(${h},70%,12%)`:err?'#2a0a10':'#0f171d';ctx.fillRect(mx+u*.6,my+u*.6,u*7.8,u*5.8);
+  if(work){ctx.fillStyle=`hsl(${h},80%,60%)`;for(let i=0;i<4;i++){const w=((Math.sin(t*3+i*1.7+h)+1)/2)*5+1.5;ctx.fillRect(mx+u*1.2,my+u*(1.3+i*1.3),u*w,u*.6)}
+    if((t*2|0)%2)ctx.fillRect(mx+u*6.8,my+u*5.2,u*.8,u*.9)}
+  else if(err){ctx.fillStyle=COL.error;ctx.font=`700 ${u*5}px 'Space Mono',monospace`;ctx.textAlign='center';ctx.fillText('!',mx+u*4.5,my+u*5.6)}
+  else{ctx.fillStyle='#1d2a33';ctx.fillRect(mx+u*1.2,my+u*2.6,u*4,u*.5)}
+  // zzz
+  if(idle){ctx.fillStyle=COL.idle;ctx.textAlign='left';[0,1,2].forEach(i=>{const ph=((t*.5+i*.33)%1);ctx.globalAlpha=(1-ph)*.9;ctx.font=`700 ${u*(2.4+i*.8)}px 'Space Mono',monospace`;ctx.fillText('z',cx+u*(1+ph*6)+i*u,cy-u*11-ph*u*8)});ctx.globalAlpha=1}
+  // bubble
+  if((work||err)&&a.tool){const txt=a.tool.length>22?a.tool.slice(0,21)+'…':a.tool;ctx.font=`400 ${Math.max(9,u*3.1)}px 'Space Mono',monospace`;
+    const tw=ctx.measureText(txt).width+u*5,bx=Math.max(4,Math.min(W-tw-4,cx-tw/2)),by=cy-u*20+bob;
+    rr(bx,by,tw,u*6.4,u*2,'#0c1115ee');ctx.strokeStyle=col+'88';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,tw,u*6.4,u*2):ctx.rect(bx,by,tw,u*6.4);ctx.stroke();
+    ctx.fillStyle=err?'#ff9aa5':'#bff5d4';ctx.textAlign='left';ctx.fillText(txt,bx+u*2.5,by+u*4.3);
+    ctx.fillStyle='#0c1115';ctx.beginPath();ctx.moveTo(cx-u,by+u*6.4);ctx.lineTo(cx+u,by+u*6.4);ctx.lineTo(cx,by+u*8);ctx.fill()}
+  // name
+  ctx.globalAlpha=1;ctx.textAlign='center';ctx.fillStyle=off?'#55636e':'#d8e2ea';ctx.font=`700 ${Math.max(10,u*3.4)}px 'Space Mono',monospace`;ctx.fillText(a.name.slice(0,13),c.x,cy+u*10.6);
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(c.x-ctx.measureText(a.name.slice(0,13)).width/2-u*2.2,cy+u*9.6,u*.9,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawHub(hub,u,t,busy){
+  const w=Math.min(W*.5,u*54),h=u*13,x=hub.x-w/2,y=hub.y-h/2;
+  const g=ctx.createRadialGradient(hub.x,hub.y,5,hub.x,hub.y,w*.8);g.addColorStop(0,`rgba(53,208,255,${.1+busy*.04})`);g.addColorStop(1,'rgba(53,208,255,0)');ctx.fillStyle=g;ctx.fillRect(hub.x-w,hub.y-w,w*2,w*2);
+  rr(x,y,w,h,u*2,'#10171d');ctx.strokeStyle='#35d0ff88';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,u*2):ctx.rect(x,y,w,h);ctx.stroke();
+  ctx.textAlign='left';ctx.fillStyle='#35d0ff';ctx.font=`700 ${u*3.8}px 'Space Mono',monospace`;ctx.fillText('9ROUTER',x+u*3,y+u*5.4);
+  ctx.fillStyle='#6c7d8b';ctx.font=`400 ${u*2.8}px 'Space Mono',monospace`;ctx.fillText(fmt(S.router.req)+' req · '+fmt(S.router.tin+S.router.tout)+' tok',x+u*3,y+u*10);
+  const n=8;for(let i=0;i<n;i++){const on=busy&&Math.sin(t*8+i*1.3)>0;ctx.fillStyle=on?'#39ff88':'#1d2a33';ctx.beginPath();ctx.arc(x+w-u*3-i*u*2.6,y+u*4.2,u*.8,0,7);ctx.fill()}
+}
+function drawProvider(p,pos,u,t){
+  const w=Math.min(W/Math.max(S.router.providers.length,1)-6,u*20),h=u*12,x=pos.x-w/2,y=pos.y-h/2,fl=Math.max(0,1-(Date.now()-(S.flash[p.name]||0))/700);
+  const col=p.state==='error'?COL.error:p.state==='active'?COL.working:'#2b3a46';
+  rr(x,y,w,h,u*1.4,'#10171d');ctx.strokeStyle=col;ctx.lineWidth=1+fl*2;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,u*1.4):ctx.rect(x,y,w,h);ctx.stroke();
+  for(let i=0;i<3;i++){ctx.fillStyle=(p.state==='active'&&Math.sin(t*6+i*2)>0)?'#39ff88':'#1d2a33';ctx.fillRect(x+u*1.5,y+u*(1.6+i*2.4),w-u*3,u*1.3)}
+  if(p.quota>=0){ctx.fillStyle='#0c1115';ctx.fillRect(x+u*1.5,y+h-u*2.6,w-u*3,u*1);ctx.fillStyle=p.quota<20?COL.error:p.quota<50?'#ffcf4a':COL.working;ctx.fillRect(x+u*1.5,y+h-u*2.6,(w-u*3)*p.quota/100,u*1)}
+  ctx.fillStyle='#9fb3c2';ctx.textAlign='center';ctx.font=`700 ${Math.max(8,u*2.8)}px 'Space Mono',monospace`;ctx.fillText(p.name.slice(0,9),pos.x,y+h+u*3.6);
+}
+let lastT=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);if(S.tab!=='office')return;
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;const t=now/1000;
+  if(!W)resize();
+  const k=[...S.agents.values()].map(a=>a.id).sort().join()+'|'+S.router.providers.slice(0,6).map(p=>p.name).join();
+  if(!lay||lay.k!==k){lay=layout();lay.k=k;lay.key=undefined}
+  ctx.clearRect(0,0,W,H);
+  // floor grid
+  ctx.strokeStyle='#0f161b';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<W;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=0;y<H;y+=24){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
+  ctx.fillStyle='#39ff8855';ctx.font="700 10px 'Space Mono',monospace";ctx.textAlign='left';ctx.fillText('HERMES OFFICE',12,18);
+  ctx.fillStyle='#ffffff22';ctx.fillRect(0,H*.78,W,1);
+  if(!lay.list.length){ctx.fillStyle='#6c7d8b';ctx.textAlign='center';ctx.font="400 12px 'Space Mono',monospace";ctx.fillText(S.cfg.demo?'memuat…':'belum ada sesi Hermes',W/2,H*.3)}
+  const busy=lay.list.filter(a=>a.state==='working').length;
+  // wires
+  for(const a of lay.list){const p=lay.pos[a.id],on=a.state==='working';
+    ctx.strokeStyle=on?'#39ff8866':'#1b252d';ctx.lineWidth=on?1.5:1;ctx.setLineDash(on?[5,5]:[2,6]);ctx.lineDashOffset=on?-t*30:0;
+    ctx.beginPath();ctx.moveTo(p.x,p.y+lay.u*6);ctx.bezierCurveTo(p.x,lay.hub.y-20,lay.hub.x,lay.hub.y-40,lay.hub.x,lay.hub.y-lay.u*7);ctx.stroke()}
+  for(const n in lay.pp){const q=lay.pp[n];ctx.strokeStyle=q.p.state==='active'?'#35d0ff77':'#1b252d';ctx.setLineDash(q.p.state==='active'?[5,5]:[2,6]);ctx.lineDashOffset=-t*30;
+    ctx.beginPath();ctx.moveTo(lay.hub.x,lay.hub.y+lay.u*7);ctx.bezierCurveTo(lay.hub.x,lay.hub.y+50,q.x,q.y-70,q.x,q.y-lay.u*6);ctx.stroke()}
+  ctx.setLineDash([]);
+  drawHub(lay.hub,lay.u,t,busy||S.packets.length);
+  for(const n in lay.pp)drawProvider(lay.pp[n].p,lay.pp[n],lay.u,t);
+  for(const a of lay.list)drawAgent(a,lay.pos[a.id],lay.u,t);
+  // packets
+  for(let i=S.packets.length-1;i>=0;i--){const p=S.packets[i];p.t+=dt*p.sp;
+    const a=lay.pos[p.a]||lay.pos[lay.list[0]&&lay.list[0].id],q=lay.pp[p.p]||lay.pp[Object.keys(lay.pp)[0]];
+    if(!a||!q||p.t>=1){if(q){S.flash[p.p]=Date.now();q.p.state=p.err?'error':'active'}S.packets.splice(i,1);continue}
+    const h=lay.hub,seg=p.t<.5,s=seg?p.t*2:(p.t-.5)*2,e=s*s*(3-2*s);
+    const from=seg?{x:a.x,y:a.y+lay.u*6}:{x:h.x,y:h.y+lay.u*7},to=seg?{x:h.x,y:h.y-lay.u*7}:{x:q.x,y:q.y-lay.u*6};
+    const x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e,c=p.err?COL.error:seg?COL.working:COL.idle;
+    const g=ctx.createRadialGradient(x,y,0,x,y,lay.u*4);g.addColorStop(0,c);g.addColorStop(1,c+'00');ctx.fillStyle=g;ctx.fillRect(x-lay.u*4,y-lay.u*4,lay.u*8,lay.u*8);
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,lay.u*.9,0,7);ctx.fill()}
+}
+
+/* ================= DOM rendering ================= */
+function spark(h,col){
+  if(!h.length)return'';const m=Math.max(...h,1),w=100,hh=30,st=w/Math.max(h.length-1,1);
+  const pts=h.map((v,i)=>`${(i*st).toFixed(1)},${(hh-2-(v/m)*(hh-6)).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none"><polyline points="0,${hh} ${pts} ${w},${hh}" fill="${col}" fill-opacity=".14" stroke="none"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const LBL={working:'BEKERJA',idle:'STANDBY',error:'ERROR',offline:'OFFLINE'};
+function ago(ms){if(!ms)return'-';const s=Math.max(0,(Date.now()-ms)/1000|0);return s<60?s+' dtk':s<3600?(s/60|0)+' mnt':s<86400?(s/3600|0)+' jam':(s/86400|0)+' hr'}
+function renderData(){
+  // header
+  [['lh','h'],['lr','r']].forEach(([id,k])=>{const el=$('#'+id),v=S.link[k];el.className=v==='ok'?'ok':v==='bad'?'bad':v==='demo'?'demo':''});
+  $('#lh').lastChild.textContent=S.link.h==='demo'?'demo':'hermes';$('#lr').lastChild.textContent='9router';$('#lr').style.display=S.link.r==='demo'?'none':'';
+  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();
+}
+function renderCards(){
+  const list=[...S.agents.values()].sort((a,b)=>({working:0,error:1,idle:2,offline:3}[a.state]-{working:0,error:1,idle:2,offline:3}[b.state])||a.name.localeCompare(b.name));
+  if(!list.length){$('#cards').innerHTML=`<div class="empty">${S.cfg.demo?'':(S.link.h==='bad'?'Hermes tidak terjangkau.<br>'+esc(S.hErr||''):'Isi URL Hermes di tab Setelan,<br>atau aktifkan mode demo.')}</div>`;return}
+  $('#cards').innerHTML=list.map(a=>{const col=`hsl(${hue(a.name)},70%,60%)`;
+    return `<div class="card ${a.state}" style="--acc:${col}"><div class="row"><div><div class="name">${esc(a.name)}</div><div class="role">${esc(a.role||'')} · ${esc(a.model||'-')}</div></div><span class="pill ${a.state}"><i></i>${LBL[a.state]}</span></div>
+    <div class="say">${a.tool?esc(a.tool):'<span style="color:#44525d">— tidak ada aktivitas —</span>'}</div>
+    <div class="stats"><div class="stat"><small>token</small><b>${fmt(a.tokens)}</b></div><div class="stat"><small>pesan</small><b>${fmt(a.msgs)}</b></div><div class="stat"><small>aktif</small><b>${ago(a.last)}</b></div></div>${spark(a.hist,col)}</div>`}).join('');
+}
+function renderRouter(){
+  const R=S.router;
+  $('#kpis').innerHTML=[['request',fmt(R.req)],['token masuk',fmt(R.tin)],['token keluar',fmt(R.tout)],['estimasi biaya','$'+(+R.cost).toFixed(2)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+  $('#provs').innerHTML=R.providers.length?R.providers.map(p=>{const q=p.quota,c=q<20?'var(--r)':q<50?'var(--y)':'var(--g)';
+    return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(p.name)}</b><span class="pill ${p.state==='error'?'error':p.state==='active'?'working':'idle'}"><i></i>${p.state==='active'?'AKTIF':p.state==='error'?'ERROR':'IDLE'}</span></div>
+    <div class="row" style="margin-top:6px;font:400 11px var(--mono);color:var(--dim)"><span>${fmt(p.reqs)} req</span><span>${p.latency?p.latency+' ms':''}</span><span>${q>=0?Math.round(q)+'% kuota':''}</span></div>${q>=0?`<div class="bar"><i style="width:${q}%;background:${c}"></i></div>`:''}</div>`}).join(''):`<div class="empty">${S.link.r==='bad'?'9router tidak terjangkau.<br>'+esc(S.rErr||''):'Belum ada data provider.'}</div>`;
+  $('#recent').innerHTML=R.recent.map(r=>`<span class="chip ${r.status>=400?'err':'ok'}">${esc(r.prov)} · ${r.status}${r.lat?' · '+r.lat+'ms':''}</span>`).join('')||'<span class="chip">kosong</span>';
+}
+
+/* ================= nav & settings ================= */
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
+  if(S.tab==='office'){resize()}renderData()});
+function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rtok').value='';$('#c-int').value=S.cfg.int}
+function readSet(){S.cfg={demo:$('#c-demo').checked,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,int:+$('#c-int').value||4}}
+$('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
+$('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='';
+  for(const [n,u,p,t] of [['Hermes',S.cfg.hurl,'/api/status',S.cfg.htok],['9router',S.cfg.rurl,'/api/usage/stats',S.cfg.rtok]]){
+    if(!u){o+=n+': URL kosong\n';continue}
+    try{const j=await jget(u,p,t);o+=n+': OK ('+Object.keys(j||{}).slice(0,6).join(', ')+')\n'}catch(e){o+=n+': GAGAL — '+e.message+'\n'}}
+  m.style.color='var(--tx)';m.textContent=o};
+window.addEventListener('resize',()=>{if(S.tab==='office')resize()});
+fillSet();resize();restart();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
