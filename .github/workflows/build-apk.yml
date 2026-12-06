@@ -34,6 +34,8 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q usesCleartextTraffic $M || sed -i 's/<application/<application android:usesCleartextTraffic="true"/' $M
       - run: npx cap sync android
+      - name: Generate Android launcher icon
+        run: npx @capacitor/assets generate --android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
