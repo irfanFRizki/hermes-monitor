@@ -222,7 +222,7 @@ async function routerLogin(base,pw){
   const t=j&&(j.token||j.accessToken||j.access_token);if(t)RAUTH[base]=t;
 }
 async function jget(base,path,token,kind,retry,statusOut){
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);
   try{
     const h={Accept:'application/json'};
     if(S.cfg.bridge){h.Authorization='Bearer '+S.cfg.bkey;base=clean(S.cfg.burl);path=(kind==='router'?'/router':'/hermes')+path;}
@@ -231,7 +231,10 @@ async function jget(base,path,token,kind,retry,statusOut){
     else if(token)h.Authorization='Bearer '+token;
     if(S.cfg.bridge&&S.cfg.cfid){h['CF-Access-Client-Id']=S.cfg.cfid}
     if(S.cfg.bridge&&S.cfg.cfsec){h['CF-Access-Client-Secret']=S.cfg.cfsec}
-    const r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:!S.cfg.bridge&&kind==='router'?'include':'same-origin'});
+    const start=performance.now();
+    let r;
+    try{r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:!S.cfg.bridge&&kind==='router'?'include':'same-origin'})}
+    finally{if(statusOut)statusOut.duration=Math.round(performance.now()-start)}
     if(statusOut)statusOut.status=r.status;
     if(r.status===401&&!retry&&!S.cfg.bridge){
       if(kind==='hermes'&&path!=='/api/status'&&!S.cfg.htok)return await jget(base,path,token,kind,true,statusOut);
@@ -470,7 +473,7 @@ $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='v
 $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='',sr=0;
   for(const [n,u,ps,t,k] of S.cfg.bridge?[['Hermes bridge',S.cfg.burl,['/api/status','/api/sessions'],S.cfg.bkey,'hermes'],['9router bridge',S.cfg.burl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.bkey,'router']]:[['Hermes',S.cfg.hurl,['/api/status','/api/sessions'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){
     if(!u){o+=n+': URL kosong\n';continue}
-    for(const p of ps){const st={};try{const j=await jget(u,p,t,k,false,st);sr++;o+=n+' '+p.split('?')[0]+' status '+st.status+': keys '+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+'\n'}catch(e){o+=n+' '+p.split('?')[0]+' status '+(st.status||'—')+': '+e.message+'\n'}}}
+    for(const p of ps){const st={},started=performance.now();try{const j=await jget(u,p,t,k,false,st);sr++;o+=n+' '+p.split('?')[0]+' status '+st.status+' ('+Math.round(performance.now()-started)+' ms): keys '+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+'\n'}catch(e){o+=n+' '+p.split('?')[0]+' status '+(st.status||'—')+' ('+Math.round(performance.now()-started)+' ms): '+e.message+'\n'}}}
   m.style.color=/ditolak Cloudflare Access/.test(o)?'var(--tx)':(sr?'var(--g)':'var(--tx)');m.textContent=o};
 window.addEventListener('resize',()=>{if(S.tab==='office')resize()});
 fillSet();resize();restart();requestAnimationFrame(frame);
