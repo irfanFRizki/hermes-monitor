@@ -193,13 +193,14 @@ function demoRequest(a){
 const HTOK={},RAUTH={};
 const isJwt=t=>/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t||'');
 const clean=b=>b.replace(/\/+$/,'');
-/* Hermes: token sesi dashboard disuntik ke HTML sebagai window.__HERMES_SESSION_TOKEN__ */
+/* Hermes: token sesi dashboard disuntik ke HTML; pertahankan marker lama sebagai fallback */
 async function hermesToken(base,force){
   if(S.cfg.htok)return S.cfg.htok;
   if(!force&&HTOK[base])return HTOK[base];
   const r=await fetch(clean(base)+'/',{headers:{Accept:'text/html'}});
   if(!r.ok)throw new Error('HTTP '+r.status+' saat ambil token sesi');
-  const m=(await r.text()).match(/__HERMES_SESSION_TOKEN__\s*=\s*["']([^"']+)["']/);
+  const html=await r.text();
+  const m=html.match(/window\.HERMES_SESSION_TOKEN\s*=\s*["']([^"']+)["']/)||html.match(/__HERMES_SESSION_TOKEN__\s*=\s*["']([^"']+)["']/);
   if(!m)throw new Error('token sesi tidak ada di halaman dashboard (isi manual di Setelan)');
   return HTOK[base]=m[1];
 }
