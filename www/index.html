@@ -104,11 +104,16 @@ input:focus{outline:1px solid var(--g)}
     </section>
     <section class="view" id="v-set">
       <div class="sw"><span>Mode demo (data simulasi)</span><input type="checkbox" id="c-demo"></div>
-      <label>URL dashboard Hermes</label>
+      <div class="sw"><span>Mode bridge lokal (Option A)</span><input type="checkbox" id="c-bridge"></div>
+      <label>URL Hermes bridge</label>
+      <input type="text" id="c-burl" placeholder="http://192.168.7.1:8799" autocapitalize="off" autocorrect="off">
+      <label>Bridge key (kosong = pertahankan)</label>
+      <input type="password" id="c-bkey" autocomplete="new-password">
+      <label>URL dashboard Hermes (mode langsung)</label>
       <input type="text" id="c-hurl" placeholder="http://192.168.1.1:9119" autocapitalize="off" autocorrect="off">
       <label>Token sesi Hermes (kosong = otomatis)</label>
       <input type="password" id="c-htok">
-      <label>URL 9router</label>
+      <label>URL 9router (mode langsung)</label>
       <input type="text" id="c-rurl" placeholder="http://192.168.1.1:20128" autocapitalize="off" autocorrect="off">
       <label>Password dashboard 9router (atau token JWT)</label>
       <input type="password" id="c-rtok">
@@ -117,7 +122,7 @@ input:focus{outline:1px solid var(--g)}
       <button class="btn" id="b-save">SIMPAN &amp; TERAPKAN</button>
       <button class="btn alt" id="b-test">TES KONEKSI</button>
       <div id="msg"></div>
-      <p class="note">Hermes: jalankan <b>hermes dashboard --host 0.0.0.0</b> di Raspi. 9router biasanya di port 20128. Keduanya dipanggil langsung dari HP lewat jaringan WiFi yang sama.</p>
+      <p class="note">Mode bridge membaca metadata sesi secara read-only dan meneruskan data 9router. Bridge dibatasi ke LAN; jangan publikasikan portnya.</p>
     </section>
   </main>
   <nav id="nav">
@@ -139,7 +144,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.len
 const toMs=v=>{if(v==null)return 0;if(typeof v==='number')return v<1e12?v*1000:v;const t=Date.parse(v);return isNaN(t)?0:t};
 const COL={working:'#39ff88',idle:'#35d0ff',error:'#ff4d5e',offline:'#55636e'};
 
-const DEF={demo:true,hurl:'',htok:'',rurl:'',rtok:'',int:7};
+const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:7};
 function loadCfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('hm_cfg')||'{}'))}catch(e){return {...DEF}}}
 function saveCfg(){try{localStorage.setItem('hm_cfg',JSON.stringify(S.cfg))}catch(e){}}
 
@@ -216,11 +221,12 @@ async function jget(base,path,token,kind,retry){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
   try{
     const h={Accept:'application/json'};
-    if(kind==='hermes'&&path!=='/api/status'){const t=await hermesToken(base,retry);h['X-Hermes-Session-Token']=t;h.Authorization='Bearer '+t}
+    if(S.cfg.bridge){h.Authorization='Bearer '+S.cfg.bkey;base=clean(S.cfg.burl);path=(kind==='router'?'/router':'/hermes')+path;}
+    else if(kind==='hermes'&&path!=='/api/status'){const t=await hermesToken(base,retry);h['X-Hermes-Session-Token']=t;h.Authorization='Bearer '+t}
     else if(kind==='router'){const t=RAUTH[base]||(isJwt(token)?token:'');if(t)h.Authorization='Bearer '+t}
     else if(token)h.Authorization='Bearer '+token;
-    const r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:kind==='router'?'include':'same-origin'});
-    if(r.status===401&&!retry){
+    const r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:!S.cfg.bridge&&kind==='router'?'include':'same-origin'});
+    if(r.status===401&&!retry&&!S.cfg.bridge){
       if(kind==='hermes'&&path!=='/api/status'&&!S.cfg.htok)return await jget(base,path,token,kind,true);
       if(kind==='router'&&token){await routerLogin(base,token);return await jget(base,path,token,kind,true)}
     }
@@ -239,7 +245,7 @@ async function pollHermes(){
     for(const s of arr(se)){
       const prof=s.profile||s.agent||s.source||s.platform||'hermes';
       const last=toMs(s.last_active||s.updated_at||s.last_message_at||s.ended_at||s.started_at);
-      const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false};
+      const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false,status:'standby'};
       g.tokens+=num(s,'total_tokens','token_count')||(num(s,'input_tokens')+num(s,'output_tokens'));
       g.msgs+=num(s,'message_count','messages','n_messages');
       if(last>=g.last){g.last=last;g.model=s.model||g.model;g.preview=s.preview||s.title||g.preview;g.err=/err|fail/i.test(s.status||s.end_reason||'')}
@@ -451,11 +457,11 @@ function renderRouter(){
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
   if(S.tab==='office'){resize()}renderData()});
-function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rtok').value='';$('#c-int').value=S.cfg.int}
-function readSet(){S.cfg={demo:$('#c-demo').checked,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,int:+$('#c-int').value||4}}
+function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-int').value=S.cfg.int}
+function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,int:+$('#c-int').value||4}}
 $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
 $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='';
-  for(const [n,u,ps,t,k] of [['Hermes',S.cfg.hurl,['/api/status','/api/sessions'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){
+  for(const [n,u,ps,t,k] of S.cfg.bridge?[['Hermes bridge',S.cfg.burl,['/api/status','/api/sessions'],S.cfg.bkey,'hermes'],['9router bridge',S.cfg.burl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.bkey,'router']]:[['Hermes',S.cfg.hurl,['/api/status','/api/sessions'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){
     if(!u){o+=n+': URL kosong\n';continue}
     for(const p of ps){try{const j=await jget(u,p,t,k);o+=n+' '+p.split('?')[0]+': OK ('+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+')\n'}catch(e){o+=n+' '+p.split('?')[0]+': GAGAL — '+e.message+'\n'}}}
   m.style.color='var(--tx)';m.textContent=o};
