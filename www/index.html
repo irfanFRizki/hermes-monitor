@@ -106,11 +106,11 @@ input:focus{outline:1px solid var(--g)}
       <div class="sw"><span>Mode demo (data simulasi)</span><input type="checkbox" id="c-demo"></div>
       <label>URL dashboard Hermes</label>
       <input type="text" id="c-hurl" placeholder="http://192.168.1.1:9119" autocapitalize="off" autocorrect="off">
-      <label>Token Hermes (opsional)</label>
+      <label>Token sesi Hermes (kosong = otomatis)</label>
       <input type="password" id="c-htok">
       <label>URL 9router</label>
       <input type="text" id="c-rurl" placeholder="http://192.168.1.1:20128" autocapitalize="off" autocorrect="off">
-      <label>Token / API key 9router (opsional)</label>
+      <label>Password dashboard 9router (atau token JWT)</label>
       <input type="password" id="c-rtok">
       <label>Interval refresh (detik)</label>
       <input type="number" id="c-int" min="1" max="60">
@@ -190,11 +190,41 @@ function demoRequest(a){
 }
 
 /* ================= live adapters ================= */
-async function jget(base,path,token){
+const HTOK={},RAUTH={};
+const isJwt=t=>/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t||'');
+const clean=b=>b.replace(/\/+$/,'');
+/* Hermes: token sesi dashboard disuntik ke HTML sebagai window.__HERMES_SESSION_TOKEN__ */
+async function hermesToken(base,force){
+  if(S.cfg.htok)return S.cfg.htok;
+  if(!force&&HTOK[base])return HTOK[base];
+  const r=await fetch(clean(base)+'/',{headers:{Accept:'text/html'}});
+  if(!r.ok)throw new Error('HTTP '+r.status+' saat ambil token sesi');
+  const m=(await r.text()).match(/__HERMES_SESSION_TOKEN__\s*=\s*["']([^"']+)["']/);
+  if(!m)throw new Error('token sesi tidak ada di halaman dashboard (isi manual di Setelan)');
+  return HTOK[base]=m[1];
+}
+/* 9router: login password -> cookie auth_token (dan token JSON jika ada); atau tempel JWT langsung */
+async function routerLogin(base,pw){
+  if(isJwt(pw)){RAUTH[base]=pw;return}
+  const r=await fetch(clean(base)+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({password:pw}),credentials:'include'});
+  if(!r.ok)throw new Error('login 9router gagal (HTTP '+r.status+')');
+  let j=null;try{j=await r.json()}catch(e){}
+  const t=j&&(j.token||j.accessToken||j.access_token);if(t)RAUTH[base]=t;
+}
+async function jget(base,path,token,kind,retry){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);
-  try{const h={Accept:'application/json'};if(token)h.Authorization='Bearer '+token;
-    const r=await fetch(base.replace(/\/+$/,'')+path,{headers:h,signal:ctl.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  try{
+    const h={Accept:'application/json'};
+    if(kind==='hermes'&&path!=='/api/status'){const t=await hermesToken(base,retry);h['X-Hermes-Session-Token']=t;h.Authorization='Bearer '+t}
+    else if(kind==='router'){const t=RAUTH[base]||(isJwt(token)?token:'');if(t)h.Authorization='Bearer '+t}
+    else if(token)h.Authorization='Bearer '+token;
+    const r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:kind==='router'?'include':'same-origin'});
+    if(r.status===401&&!retry){
+      if(kind==='hermes'&&path!=='/api/status'&&!S.cfg.htok)return await jget(base,path,token,kind,true);
+      if(kind==='router'&&token){await routerLogin(base,token);return await jget(base,path,token,kind,true)}
+    }
+    if(!r.ok)throw new Error('HTTP '+r.status+(r.status===401?' (butuh login/token)':''));
+    return await r.json()}
   finally{clearTimeout(to)}
 }
 const arr=x=>Array.isArray(x)?x:(x&&(x.sessions||x.items||x.data||x.details||x.requests||x.jobs))||[];
@@ -203,7 +233,7 @@ const num=(o,...k)=>{for(const x of k)if(o&&o[x]!=null&&!isNaN(+o[x]))return +o[
 async function pollHermes(){
   const base=S.cfg.hurl;if(!base){S.link.h='off';return}
   try{
-    const [st,se]=await Promise.all([jget(base,'/api/status',S.cfg.htok).catch(()=>null),jget(base,'/api/sessions',S.cfg.htok)]);
+    const [st,se]=await Promise.all([jget(base,'/api/status',S.cfg.htok,'hermes').catch(()=>null),jget(base,'/api/sessions',S.cfg.htok,'hermes')]);
     const now=Date.now(),groups=new Map();
     for(const s of arr(se)){
       const prof=s.profile||s.agent||s.source||s.platform||'hermes';
@@ -231,9 +261,9 @@ async function pollHermes(){
 async function pollRouter(){
   const base=S.cfg.rurl;if(!base){S.link.r='off';return}
   try{
-    const [st,rd,an]=await Promise.all([jget(base,'/api/usage/stats?period=24h',S.cfg.rtok).catch(()=>jget(base,'/api/usage/stats',S.cfg.rtok).catch(()=>null)),
-      jget(base,'/api/usage/request-details?page=1&pageSize=20',S.cfg.rtok).catch(()=>null),
-      jget(base,'/api/analytics/usage',S.cfg.rtok).catch(()=>null)]);
+    const [st,rd,an]=await Promise.all([jget(base,'/api/usage/stats?period=24h',S.cfg.rtok,'router').catch(()=>jget(base,'/api/usage/stats',S.cfg.rtok,'router').catch(()=>null)),
+      jget(base,'/api/usage/request-details?page=1&pageSize=20',S.cfg.rtok,'router').catch(()=>null),
+      jget(base,'/api/analytics/usage',S.cfg.rtok,'router').catch(()=>null)]);
     const usage=st||an;if(!usage)throw new Error('usage endpoints unavailable');
     const R=S.router;
     R.req=num(usage,'totalRequests','total_requests','requests');
@@ -424,9 +454,9 @@ function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-hurl').value=S.cfg.hurl
 function readSet(){S.cfg={demo:$('#c-demo').checked,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,int:+$('#c-int').value||4}}
 $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
 $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='';
-  for(const [n,u,p,t] of [['Hermes',S.cfg.hurl,'/api/status',S.cfg.htok],['9router',S.cfg.rurl,'/api/usage/stats',S.cfg.rtok]]){
+  for(const [n,u,ps,t,k] of [['Hermes',S.cfg.hurl,['/api/status','/api/sessions'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){
     if(!u){o+=n+': URL kosong\n';continue}
-    try{const j=await jget(u,p,t);o+=n+': OK ('+Object.keys(j||{}).slice(0,6).join(', ')+')\n'}catch(e){o+=n+': GAGAL — '+e.message+'\n'}}
+    for(const p of ps){try{const j=await jget(u,p,t,k);o+=n+' '+p.split('?')[0]+': OK ('+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+')\n'}catch(e){o+=n+' '+p.split('?')[0]+': GAGAL — '+e.message+'\n'}}}
   m.style.color='var(--tx)';m.textContent=o};
 window.addEventListener('resize',()=>{if(S.tab==='office')resize()});
 fillSet();resize();restart();requestAnimationFrame(frame);
