@@ -1,2 +1,6 @@
 node_modules/
 android/
+*.jks
+*.jks.b64
+*.keystore
+__pycache__/
