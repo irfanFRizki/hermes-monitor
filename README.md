@@ -1,19 +1,146 @@
 # Hermes Monitor
 
-Aplikasi Android (Capacitor) untuk memantau Hermes Agent dan 9router secara visual:
-kantor agen animasi, kartu status per agen, dan panel router.
+Aplikasi Android (Capacitor) untuk memantau **Hermes Agent** dan **9router** secara visual dari HP:
+kantor agen beranimasi, kartu status per agen, panel router, dan sisa kuota per koneksi.
 
-## Pakai
-1. Buka app, mode demo aktif secara default.
-2. Tab Setelan: matikan demo, isi URL Hermes (`http://IP:9119`) dan 9router (`http://IP:20128`), simpan.
-3. Di Raspi: `hermes dashboard --host 0.0.0.0` (jaringan lokal saja).
+<p>
+  <img src="qa/office-390x780.png" width="24%" alt="Tab Kantor">
+  <img src="qa/cards-390x780.png" width="24%" alt="Tab Agen">
+  <img src="qa/router-390x780.png" width="24%" alt="Tab Router">
+  <img src="qa/quota-390x780.png" width="24%" alt="Tab Kuota">
+</p>
+
+<sub>Screenshot memakai mode demo (data simulasi).</sub>
+
+## Fitur
+
+| Tab | Isi |
+|---|---|
+| **Kantor** | Animasi agen (maksimal 6) yang terhubung ke 9router dan provider (maksimal 6), dengan paket request bergerak |
+| **Agen** | Status, model, token, jumlah pesan, waktu aktif terakhir, dan grafik kecil pemakaian token |
+| **Router** | Total request, token masuk/keluar, estimasi biaya, serta request, latensi, dan kuota per provider |
+| **Kuota** | Sisa kuota dan waktu reset per koneksi, plus ringkasan yang paling sedikit. Data live **hanya di mode bridge** |
+| **Setelan** | Mode demo, mode bridge, URL, kredensial, interval refresh, dan Tes Koneksi |
+
+Arti status agen:
+
+| Status | Kondisi |
+|---|---|
+| Bekerja | Aktivitas terakhir kurang dari 20 detik lalu |
+| Error | Sesi terakhir gagal, dalam 60 detik terakhir |
+| Standby | Selain kondisi di atas |
+| Offline | Gateway Hermes tidak berjalan |
+
+## Instalasi
+
+Unduh `app-debug.apk` dari halaman [Releases](https://github.com/irfanFRizki/hermes-monitor/releases), lalu pasang di HP
+(izinkan instalasi dari sumber tidak dikenal).
+
+Karena ini APK debug yang dibuat di GitHub Actions, tanda tangannya bisa berbeda antar build.
+Kalau pembaruan ditolak, hapus aplikasi lama dulu (setelan perlu diisi ulang).
+
+## Cara pakai
+
+Saat pertama dibuka, **mode demo** aktif. Untuk data asli, buka tab **Setelan**, matikan mode demo,
+pilih salah satu mode di bawah, lalu tekan **Simpan & Terapkan**.
+
+### Mode bridge (Option A)
+
+Aplikasi hanya bicara ke satu service bridge, yang membaca metadata sesi Hermes secara read-only
+dan meneruskan data 9router.
+
+| Isian | Contoh |
+|---|---|
+| Mode bridge lokal | aktif |
+| URL Hermes bridge | `http://192.168.7.1:8799` |
+| Bridge key | key milik bridge |
+| Cloudflare Access Client ID / Secret | opsional, jika bridge ada di belakang Cloudflare Access |
+
+> Kode bridge **tidak termasuk** di repo ini. Service-nya harus sudah berjalan, dengan endpoint di bagian [Endpoint](#endpoint).
+
+### Mode langsung
+
+| Isian | Contoh |
+|---|---|
+| URL dashboard Hermes | `http://IP:9119` |
+| Token sesi Hermes | kosongkan agar diambil otomatis dari halaman dashboard |
+| URL 9router | `http://IP:20128` |
+| Password dashboard 9router | password atau token JWT |
+
+Di Raspi, jalankan dashboard agar bisa diakses dari LAN:
+
+```bash
+hermes dashboard --host 0.0.0.0
+```
+
+Daftar agen dibaca dari `/api/profiles` dengan format `{ profiles: [{ profile, sessions: [] }] }`.
+Jika dashboard Hermes tidak mengembalikan format itu, tab Agen akan kosong. Gunakan mode bridge.
+
+## Keamanan
+
+- Gunakan di jaringan lokal atau jalur privat. Jangan membuka port dashboard atau bridge langsung ke internet.
+- Aplikasi mengizinkan HTTP tanpa enkripsi (cleartext) agar bisa mengakses perangkat di LAN.
+- Kredensial disimpan di penyimpanan lokal aplikasi **tanpa enkripsi**.
+
+## Endpoint
+
+Mode langsung:
+
+| Layanan | Endpoint |
+|---|---|
+| Hermes | `/api/status`, `/api/profiles` |
+| 9router | `/api/usage/stats?period=24h`, `/api/usage/request-details`, `/api/analytics/usage` (cadangan), `/api/auth/login` |
+
+Mode bridge memakai header `Authorization: Bearer <bridge key>`:
+
+| Endpoint bridge | Fungsi |
+|---|---|
+| `/hermes/api/status`, `/hermes/api/profiles` | Status gateway dan sesi per profil |
+| `/router/api/usage/stats`, `/router/api/usage/request-details`, `/router/api/analytics/usage` | Data pemakaian 9router |
+| `/router/api/quota` | `{ connections: [{ id, provider, account, active, supported, error, quotas: [{ label, remaining_pct, used, total, reset_at }] }] }` |
+
+**Tes Koneksi** di Setelan menampilkan status HTTP, waktu respons, dan nama field dari `/api/status`,
+`/api/sessions`, `/api/usage/stats`, dan `/api/usage/request-details`.
 
 ## Build APK
-Push ke GitHub, lalu jalankan workflow "Build APK" atau push tag `v1.0.0`.
-APK debug otomatis jadi artifact/release, tanpa keystore manual.
 
-## Endpoint yang dipakai
-- Hermes: `/api/status`, `/api/sessions`
-- 9router: `/api/usage/stats`, `/api/usage/request-details`
-Nama field JSON belum terdokumentasi lengkap, jadi parser dibuat toleran.
-Pakai "Tes Koneksi" di Setelan; kalau ada field yang meleset, kirim hasilnya untuk disesuaikan.
+### Lewat GitHub Actions
+
+Workflow **Build APK** (`.github/workflows/build-apk.yml`):
+
+| Pemicu | Hasil |
+|---|---|
+| Pull request ke `main` | Cek sintaks JavaScript saja |
+| Jalankan manual (Run workflow) | APK debug sebagai artifact `hermes-monitor-apk` |
+| Push tag `v*` | APK debug sebagai artifact dan lampiran Release |
+
+```bash
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+### Build lokal
+
+Butuh Node.js 20, JDK 21, dan Android SDK.
+
+```bash
+npm install
+npx cap add android
+# izinkan HTTP ke jaringan lokal
+sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+npx cap sync android
+npx @capacitor/assets generate --android
+cd android && ./gradlew assembleDebug
+```
+
+Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+## Struktur
+
+```
+www/index.html        seluruh aplikasi (HTML, CSS, JavaScript)
+assets/               ikon aplikasi
+qa/                   screenshot tampilan
+capacitor.config.json konfigurasi Capacitor (com.irfan.hermesmonitor)
+.github/workflows/    build APK
+```
