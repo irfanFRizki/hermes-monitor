@@ -20,7 +20,7 @@ kantor agen beranimasi, kartu status per agen, panel router, dan sisa kuota per 
 | **Agen** | Status, model, token, jumlah pesan, waktu aktif terakhir, dan grafik kecil pemakaian token. Ketuk kartu untuk melihat daftar sesi |
 | **Router** | Total request, token, estimasi biaya, grafik harian 7/30 hari, kondisi Raspi, serta data per provider |
 | **Kuota** | Sisa kuota dan waktu reset per koneksi, plus ringkasan yang paling sedikit. Data live **hanya di mode bridge** |
-| **Setelan** | Mode demo, mode bridge, URL, kredensial, interval refresh, dan Tes Koneksi |
+| **Setelan** | Pilihan animasi (Kantor, Gudang, Luar angkasa, Radar), mode demo, mode bridge, URL, kredensial, interval refresh, dan Tes Koneksi |
 
 Arti status agen:
 
