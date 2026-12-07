@@ -4,3 +4,5 @@ android/
 *.jks.b64
 *.keystore
 __pycache__/
+.env
+*.key
