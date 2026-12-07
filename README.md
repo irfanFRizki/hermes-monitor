@@ -17,8 +17,8 @@ kantor agen beranimasi, kartu status per agen, panel router, dan sisa kuota per 
 | Tab | Isi |
 |---|---|
 | **Kantor** | Animasi agen (maksimal 6) yang terhubung ke 9router dan provider (maksimal 6), dengan paket request bergerak |
-| **Agen** | Status, model, token, jumlah pesan, waktu aktif terakhir, dan grafik kecil pemakaian token |
-| **Router** | Total request, token masuk/keluar, estimasi biaya, serta request, latensi, dan kuota per provider |
+| **Agen** | Status, model, token, jumlah pesan, waktu aktif terakhir, dan grafik kecil pemakaian token. Ketuk kartu untuk melihat daftar sesi |
+| **Router** | Total request, token, estimasi biaya, grafik harian 7/30 hari, kondisi Raspi, serta data per provider |
 | **Kuota** | Sisa kuota dan waktu reset per koneksi, plus ringkasan yang paling sedikit. Data live **hanya di mode bridge** |
 | **Setelan** | Mode demo, mode bridge, URL, kredensial, interval refresh, dan Tes Koneksi |
 
@@ -36,8 +36,8 @@ Arti status agen:
 Unduh `app-debug.apk` dari halaman [Releases](https://github.com/irfanFRizki/hermes-monitor/releases), lalu pasang di HP
 (izinkan instalasi dari sumber tidak dikenal).
 
-Karena ini APK debug yang dibuat di GitHub Actions, tanda tangannya bisa berbeda antar build.
-Kalau pembaruan ditolak, hapus aplikasi lama dulu (setelan perlu diisi ulang).
+Kalau [tanda tangan tetap](#tanda-tangan-tetap) sudah diatur, pembaruan bisa langsung ditimpa.
+Pindah dari APK lama ke APK bertanda tangan baru tetap perlu hapus aplikasi sekali.
 
 ## Cara pakai
 
@@ -75,6 +75,29 @@ hermes dashboard --host 0.0.0.0
 
 Daftar agen dibaca dari `/api/profiles` dengan format `{ profiles: [{ profile, sessions: [] }] }`.
 Jika dashboard Hermes tidak mengembalikan format itu, tab Agen akan kosong. Gunakan mode bridge.
+
+## Statistik Raspi
+
+Layanan kecil terpisah (`raspi/hm-stats.py`) yang mengirim suhu, CPU, RAM, disk, dan uptime. Di Raspi (OpenWrt):
+
+```bash
+opkg update && opkg install python3
+# salin raspi/hm-stats.py dan raspi/hm-stats.init ke /tmp di Raspi, lalu:
+cp /tmp/hm-stats.py /usr/bin/hm-stats.py
+cp /tmp/hm-stats.init /etc/init.d/hm-stats
+chmod +x /etc/init.d/hm-stats
+(umask 077; head -c 24 /dev/urandom | hexdump -e '24/1 "%02x"' > /etc/hm-stats.key)
+/etc/init.d/hm-stats enable && /etc/init.d/hm-stats start
+cat /etc/hm-stats.key
+```
+
+Di aplikasi: **URL statistik Raspi** `http://IP-RASPI:8800`, dan **Key** diisi hasil `cat` tadi.
+Jangan buka port 8800 ke WAN.
+
+## Grafik harian
+
+Data diambil dari `/api/usage/chart?period=7d|30d` milik 9router. Di mode bridge, bridge harus
+meneruskan `/router/api/usage/chart` beserta parameter `period`.
 
 ## Keamanan
 
@@ -135,11 +158,30 @@ cd android && ./gradlew assembleDebug
 
 Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`
 
+### Tanda tangan tetap
+
+Buat keystore **sekali** di PC yang punya Java, lalu simpan cadangannya. Repo ini publik, jadi jangan di-commit.
+
+```bash
+keytool -genkeypair -keystore hermes.jks -alias hermes -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Hermes Monitor"
+base64 -w0 hermes.jks > hermes.jks.b64
+```
+
+Di GitHub: **Settings → Secrets and variables → Actions → New repository secret**
+
+| Nama secret | Isi |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | isi file `hermes.jks.b64` |
+| `SIGNING_KEYSTORE_PASSWORD` | password yang diketik saat membuat keystore |
+
+Tanpa kedua secret itu, build tetap jalan dengan tanda tangan debug.
+
 ## Struktur
 
 ```
 www/index.html        seluruh aplikasi (HTML, CSS, JavaScript)
 assets/               ikon aplikasi
+raspi/                layanan statistik Raspi
 qa/                   screenshot tampilan
 capacitor.config.json konfigurasi Capacitor (com.irfan.hermesmonitor)
 .github/workflows/    build APK

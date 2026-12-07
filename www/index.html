@@ -67,6 +67,17 @@ h2{font:700 11px var(--mono);letter-spacing:.14em;color:var(--dim);margin:16px 0
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{font:400 10px var(--mono);padding:4px 7px;border-radius:6px;background:#0c1115;border:1px solid var(--line);color:var(--dim)}
 .chip.ok{border-color:#1d4a35;color:var(--g)}.chip.err{border-color:#5a2029;color:var(--r)}
+/* detail agen, grafik, raspi */
+.card[data-id]{cursor:pointer}
+.more{font:400 10px var(--mono);color:var(--dim);text-align:center;margin-top:6px}
+.sess{border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px;font:400 11px/1.5 var(--mono);color:var(--dim)}
+.sess b{display:block;color:var(--tx);font-weight:400;overflow-wrap:anywhere}
+.chips button.on{border-color:var(--g);color:var(--g)}
+button.chip{padding:7px 10px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:110px;margin-top:10px}
+.bars button{flex:1;height:100%;display:flex;align-items:flex-end;background:none;border:0;padding:0;min-width:0}
+.bars i{display:block;width:100%;background:#1d6b85;border-radius:3px 3px 0 0}
+.bars button.on i{background:var(--c)}
 /* settings */
 label{display:block;font:700 10px var(--mono);letter-spacing:.1em;color:var(--dim);margin:14px 0 6px;text-transform:uppercase}
 input[type=text],input[type=password],input[type=number]{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:12px;font:400 13px var(--mono)}
@@ -99,6 +110,13 @@ input:focus{outline:1px solid var(--g)}
     <section class="view" id="v-cards"><div class="grid" id="cards"></div></section>
     <section class="view" id="v-router">
       <div class="kpis" id="kpis"></div>
+      <h2>Pemakaian harian</h2>
+      <div class="prov">
+        <div class="row"><div class="chips" id="ch-period"><button class="chip on" data-v="7d">7 hari</button><button class="chip" data-v="30d">30 hari</button></div>
+        <div class="chips" id="ch-metric"><button class="chip on" data-v="cost">Biaya</button><button class="chip" data-v="tokens">Token</button><button class="chip" data-v="requests">Request</button></div></div>
+        <div id="chart"></div>
+      </div>
+      <h2>Raspberry Pi</h2><div id="sys"></div>
       <h2>Provider</h2><div id="provs"></div>
     </section>
     <section class="view" id="v-quota">
@@ -125,6 +143,10 @@ input:focus{outline:1px solid var(--g)}
       <input type="text" id="c-cfid" placeholder="client-id" autocomplete="off" autocapitalize="off">
       <label>Cloudflare Access Client Secret (opsional, kosong = pertahankan)</label>
       <input type="password" id="c-cfsec" autocomplete="new-password">
+      <label>URL statistik Raspi (opsional)</label>
+      <input type="text" id="c-surl" placeholder="http://192.168.1.1:8800" autocapitalize="off" autocorrect="off">
+      <label>Key statistik Raspi (kosong = pertahankan)</label>
+      <input type="password" id="c-skey" autocomplete="new-password">
       <label>Interval refresh (detik)</label>
       <input type="number" id="c-int" min="1" max="60">
       <button class="btn" id="b-save">SIMPAN &amp; TERAPKAN</button>
@@ -153,7 +175,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.len
 const toMs=v=>{if(v==null)return 0;if(typeof v==='number')return v<1e12?v*1000:v;const t=Date.parse(v);return isNaN(t)?0:t};
 const COL={working:'#39ff88',idle:'#35d0ff',error:'#ff4d5e',offline:'#55636e'};
 
-const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:7,cfid:'',cfsec:''};
+const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:7,cfid:'',cfsec:'',surl:'',skey:''};
 function loadCfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('hm_cfg')||'{}'))}catch(e){return {...DEF}}}
 function saveCfg(){try{localStorage.setItem('hm_cfg',JSON.stringify(S.cfg))}catch(e){}}
 
@@ -171,7 +193,8 @@ const DEMO_PROV=[['kiro','kr'],['iflow','if'],['gemini','gemini'],['glm','glm'],
 function demoInit(){
   S.agents.clear();
   DEMO_AGENTS.forEach(([n,r,m],i)=>S.agents.set(n,{id:n,name:n,role:r,state:i<2?'working':'idle',model:m,tokens:rnd(8e3,9e4)|0,msgs:rnd(4,60)|0,
-    tool:i<2?pick(DEMO_TOOLS):'',last:Date.now(),hist:Array.from({length:30},()=>rnd(0,900)|0),until:Date.now()+rnd(3e3,9e3),errUntil:0}));
+    tool:i<2?pick(DEMO_TOOLS):'',last:Date.now(),
+    sessions:Array.from({length:3},(_,j)=>({title:pick(DEMO_TOOLS),model:m,tokens:rnd(1e3,3e4)|0,msgs:rnd(2,30)|0,last:Date.now()-j*rnd(6e5,5e6)})),hist:Array.from({length:30},()=>rnd(0,900)|0),until:Date.now()+rnd(3e3,9e3),errUntil:0}));
   S.router.providers=DEMO_PROV.map(([n,p])=>({id:n,name:n,prefix:p,state:'idle',reqs:rnd(20,300)|0,quota:rnd(25,95)|0,latency:rnd(300,1800)|0}));
   S.router.req=1280;S.router.tin=412e3;S.router.tout=98e3;S.router.cost=3.42;S.router.recent=[];
 }
@@ -262,9 +285,10 @@ async function pollHermes(){
       const prof=profile.profile;
       for(const s of (profile.sessions||[])){
       const last=toMs(s.last_active||s.updated_at||s.last_message_at||s.ended_at||s.started_at);
-      const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false,status:'standby'};
-      g.tokens+=num(s,'total_tokens','token_count')||(num(s,'input_tokens')+num(s,'output_tokens'));
-      g.msgs+=num(s,'message_count','messages','n_messages');
+      const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false,status:'standby',sessions:[]};
+      const tok=num(s,'total_tokens','token_count')||(num(s,'input_tokens')+num(s,'output_tokens')),msg=num(s,'message_count','messages','n_messages');
+      g.tokens+=tok;g.msgs+=msg;
+      g.sessions.push({title:s.title||s.preview||s.id||'sesi',model:s.model||'',tokens:tok,msgs:msg,last});
       if(last>=g.last){g.last=last;g.model=s.model||g.model;g.preview=s.preview||s.title||g.preview;g.err=/err|fail/i.test(s.status||s.end_reason||'')}
       groups.set(prof,g);
       }
@@ -276,7 +300,7 @@ async function pollHermes(){
       if(!a){a={id:name,name,role:'sesi Hermes',hist:[],msgs:0,tokens:0};S.agents.set(name,a)}
       const age=now-g.last;
       a.state=gwDown?'offline':g.err&&age<6e4?'error':age<20e3?'working':'idle';
-      a.model=g.model;a.tokens=g.tokens;a.msgs=g.msgs;a.last=g.last;a.tool=g.preview;
+      a.model=g.model;a.tokens=g.tokens;a.msgs=g.msgs;a.last=g.last;a.tool=g.preview;a.sessions=g.sessions.sort((x,y)=>y.last-x.last);
       a.hist.push(Math.max(0,g.tokens-prevTok));if(a.hist.length>30)a.hist.shift();
     }
     for(const k of [...S.agents.keys()])if(!seen.has(k))S.agents.delete(k);
@@ -319,7 +343,7 @@ async function pollRouter(){
 /* ================= polling loop ================= */
 let pollTimer=null;
 function restart(){
-  clearInterval(pollTimer);S.packets=[];quotaCache=null;quotaVisibility();
+  clearInterval(pollTimer);resetExtra();S.open=null;S.packets=[];quotaCache=null;quotaVisibility();
   if(S.cfg.demo){S.link.h=S.link.r='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
   S.agents.clear();S.router.providers=[];S.router.recent=[];S.router.lastKey=null;
   const go=async()=>{await Promise.all([pollHermes(),pollRouter()]);renderData()};
@@ -460,10 +484,78 @@ function renderCards(){
   const list=[...S.agents.values()].sort((a,b)=>({working:0,error:1,idle:2,offline:3}[a.state]-{working:0,error:1,idle:2,offline:3}[b.state])||a.name.localeCompare(b.name));
   if(!list.length){$('#cards').innerHTML=`<div class="empty">${S.cfg.demo?'':(S.link.h==='bad'?'Hermes tidak terjangkau.<br>'+esc(S.hErr||''):'Isi URL Hermes di tab Setelan,<br>atau aktifkan mode demo.')}</div>`;return}
   $('#cards').innerHTML=list.map(a=>{const col=`hsl(${hue(a.name)},70%,60%)`;
-    return `<div class="card ${a.state}" style="--acc:${col}"><div class="row"><div><div class="name">${esc(a.name)}</div><div class="role">${esc(a.role||'')} · ${esc(a.model||'-')}</div></div><span class="pill ${a.state}"><i></i>${LBL[a.state]}</span></div>
+    const open=S.open===a.id;
+    return `<div class="card ${a.state}" data-id="${esc(a.id)}" role="button" aria-expanded="${open}" style="--acc:${col}"><div class="row"><div><div class="name">${esc(a.name)}</div><div class="role">${esc(a.role||'')} · ${esc(a.model||'-')}</div></div><span class="pill ${a.state}"><i></i>${LBL[a.state]}</span></div>
     <div class="say">${a.tool?esc(a.tool):'<span style="color:#44525d">— tidak ada aktivitas —</span>'}</div>
-    <div class="stats"><div class="stat"><small>token</small><b>${fmt(a.tokens)}</b></div><div class="stat"><small>pesan</small><b>${fmt(a.msgs)}</b></div><div class="stat"><small>aktif</small><b>${ago(a.last)}</b></div></div>${spark(a.hist,col)}</div>`}).join('');
+    <div class="stats"><div class="stat"><small>token</small><b>${fmt(a.tokens)}</b></div><div class="stat"><small>pesan</small><b>${fmt(a.msgs)}</b></div><div class="stat"><small>aktif</small><b>${ago(a.last)}</b></div></div>${spark(a.hist,col)}${open?sessionList(a):'<div class="more">ketuk untuk detail sesi</div>'}</div>`}).join('');
 }
+function sessionList(a){
+  const l=a.sessions||[];
+  if(!l.length)return'<div class="sess">Tidak ada rincian sesi.</div>';
+  return l.slice(0,20).map(x=>`<div class="sess"><b>${esc(x.title)}</b>${esc(x.model||'-')} · ${fmt(x.tokens)} token · ${fmt(x.msgs)} pesan · ${ago(x.last)} lalu</div>`).join('')+(l.length>20?`<div class="more">+${l.length-20} sesi lama</div>`:'');
+}
+$('#cards').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;S.open=S.open===c.dataset.id?null:c.dataset.id;renderCards()});
+
+/* ================= grafik harian & kondisi Raspi ================= */
+const X={gen:0,period:'7d',metric:'cost',sel:-1,chart:{},sys:null,sysAt:0,sysErr:'',sysBusy:false};
+function resetExtra(){X.gen++;X.chart={};X.sys=null;X.sysAt=0;X.sysErr='';X.sysBusy=false;X.sel=-1}
+async function loadChart(){
+  const per=X.period,gen=X.gen,c=X.chart[per];
+  if(c&&(c.busy||Date.now()-c.at<(c.err?30e3:300e3)))return;
+  const n=per==='7d'?7:30;
+  if(S.cfg.demo){X.chart[per]={at:Date.now(),data:Array.from({length:n},(_,i)=>{const d=new Date(Date.now()-(n-1-i)*864e5),req=rnd(200,1600)|0;return{label:d.toLocaleDateString('id-ID',{day:'numeric',month:'short'}),requests:req,tokens:req*(rnd(300,600)|0),cost:req*rnd(.001,.004)}})};return}
+  const base=S.cfg.bridge?(S.cfg.rurl||S.cfg.burl):S.cfg.rurl;
+  if(!base){X.chart[per]={at:Date.now(),data:[],err:'Isi URL 9router di Setelan.'};return}
+  X.chart[per]={at:0,data:c?c.data:[],busy:true};
+  try{
+    const d=await jget(base,'/api/usage/chart?period='+per,S.cfg.rtok,'router');
+    if(gen!==X.gen)return;
+    if(!Array.isArray(d))throw new Error('format data tidak dikenal');
+    X.chart[per]={at:Date.now(),data:d};
+  }catch(e){
+    if(gen!==X.gen)return;
+    X.chart[per]={at:Date.now(),data:c?c.data:[],err:e.message+(S.cfg.bridge?'. Pastikan bridge meneruskan /router/api/usage/chart':'')};
+  }
+  if(S.tab==='router')renderChart();
+}
+function renderChart(){
+  const c=X.chart[X.period],d=c&&c.data||[],m=X.metric;
+  const show=v=>m==='cost'?'$'+v.toFixed(2):fmt(v)+(m==='tokens'?' token':' request');
+  if(!d.length){$('#chart').innerHTML=`<div class="note">${esc(c&&c.busy?'Memuat…':c&&c.err||'Belum ada riwayat.')}</div>`;return}
+  const v=d.map(x=>+x[m]||0),max=Math.max(...v)||1,sel=X.sel>=0&&X.sel<d.length?X.sel:d.length-1;
+  $('#chart').innerHTML=`<div class="bars">${v.map((n,i)=>`<button data-i="${i}" class="${i===sel?'on':''}" aria-label="${esc(d[i].label)}: ${show(n)}"><i style="height:${n?Math.max(2,n/max*100):0}%"></i></button>`).join('')}</div>
+  <div class="row note"><span>${esc(d[0].label)}</span><span>${esc(d[d.length-1].label)}</span></div>
+  <div class="row note" style="color:var(--tx)"><span>${esc(d[sel].label)}: ${show(v[sel])}</span><span>total ${show(v.reduce((a,b)=>a+b,0))}</span></div>${c.err?`<div class="note" style="color:var(--r)">${esc(c.err)}</div>`:''}`;
+}
+$('#chart').addEventListener('click',e=>{const b=e.target.closest('button');if(b){X.sel=+b.dataset.i;renderChart()}});
+for(const [id,key] of [['#ch-period','period'],['#ch-metric','metric']])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  X[key]=b.dataset.v;X.sel=-1;$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));loadChart();renderChart()});
+
+async function loadSys(){
+  if(S.cfg.demo){X.sys={temp_c:rnd(48,58),cpu_pct:rnd(5,60),mem_used:rnd(1.1,1.6)*1073741824,mem_total:4*1073741824,disk_used:11*1073741824,disk_total:29*1073741824,uptime_s:273600,load1:rnd(.1,1.4)};return}
+  const url=S.cfg.surl;
+  if(!url||X.sysBusy||Date.now()-X.sysAt<5e3)return;
+  const gen=X.gen,ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);X.sysBusy=true;
+  try{
+    const h={Accept:'application/json',Authorization:'Bearer '+S.cfg.skey};
+    if(/^https:/i.test(url)){if(S.cfg.cfid)h['CF-Access-Client-Id']=S.cfg.cfid;if(S.cfg.cfsec)h['CF-Access-Client-Secret']=S.cfg.cfsec}
+    const r=await fetch(clean(url)+'/stats',{headers:h,signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status+(r.status===401?' (key salah)':''));
+    const j=await r.json();if(gen!==X.gen)return;X.sys=j;X.sysErr='';
+  }catch(e){if(gen!==X.gen)return;X.sys=null;X.sysErr=e.message}
+  finally{clearTimeout(to);if(gen===X.gen){X.sysBusy=false;X.sysAt=Date.now()}}
+  if(S.tab==='router')renderSys();
+}
+function renderSys(){
+  const s=X.sys,el=$('#sys');
+  if(!s){el.innerHTML=`<div class="prov"><div class="note">${esc(X.sysErr?'Tidak terjangkau: '+X.sysErr:S.cfg.surl?'Memuat…':'Isi URL statistik Raspi di Setelan.')}</div></div>`;return}
+  const gb=n=>(n/1073741824).toFixed(1)+' GB';
+  const line=(label,text,pct,color)=>`<div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>${label}</span><span>${text}</span></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,pct))}%;background:${color}"></i></div>`;
+  const col=(v,warn,bad)=>v>=bad?'var(--r)':v>=warn?'var(--y)':'var(--g)';
+  const mem=s.mem_total?s.mem_used/s.mem_total*100:0,disk=s.disk_total?s.disk_used/s.disk_total*100:0,up=s.uptime_s|0;
+  el.innerHTML=`<div class="prov">${s.temp_c!=null?line('Suhu',(+s.temp_c).toFixed(1)+' °C',s.temp_c,col(s.temp_c,65,75)):''}${s.cpu_pct!=null?line('CPU',Math.round(s.cpu_pct)+'%',s.cpu_pct,col(s.cpu_pct,70,90)):''}${line('RAM',gb(s.mem_used)+' / '+gb(s.mem_total),mem,col(mem,70,90))}${line('Disk',gb(s.disk_used)+' / '+gb(s.disk_total),disk,col(disk,75,90))}<div class="note">Menyala ${up/86400|0} hr ${up%86400/3600|0} jam · load ${(+s.load1).toFixed(2)}</div></div>`;
+}
+
 let quotaCache=null,quotaTimer=null,quotaLoading=false;
 function providerQuotaMap(){
   const m=new Map();
@@ -577,6 +669,7 @@ function quotaVisibility(){
   if(S.tab==='quota'){if(!quotaCache)refreshQuota();quotaTimer=setInterval(()=>{if(S.tab!=='quota'){clearInterval(quotaTimer);quotaTimer=null;return}refreshQuota()},60000)}
 }
 function renderRouter(){
+  loadChart();loadSys();renderChart();renderSys();
   const R=S.router;
   $('#kpis').innerHTML=[['request',fmt(R.req)],['token masuk',fmt(R.tin)],['token keluar',fmt(R.tout)],['estimasi biaya','$'+(+R.cost).toFixed(2)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
   $('#provs').innerHTML=R.providers.length?R.providers.map(p=>{const q=p.quota,c=q<20?'var(--r)':q<50?'var(--y)':'var(--g)';
@@ -588,8 +681,8 @@ function renderRouter(){
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
   if(S.tab==='office'){resize()}quotaVisibility();renderData()});
-function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-int').value=S.cfg.int}
-function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,cfid:$('#c-cfid').value.trim(),cfsec:$('#c-cfsec').value.trim()||S.cfg.cfsec,int:+$('#c-int').value||4}}
+function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-surl').value=S.cfg.surl;$('#c-skey').value='';$('#c-int').value=S.cfg.int}
+function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,cfid:$('#c-cfid').value.trim(),cfsec:$('#c-cfsec').value.trim()||S.cfg.cfsec,surl:$('#c-surl').value.trim(),skey:$('#c-skey').value.trim()||S.cfg.skey,int:+$('#c-int').value||4}}
 $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
 $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='',sr=0;
   for(const [n,u,ps,t,k] of S.cfg.bridge?[['Hermes bridge',S.cfg.burl,['/api/status','/api/profiles'],S.cfg.bkey,'hermes'],['9router bridge',S.cfg.burl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.bkey,'router']]:[['Hermes',S.cfg.hurl,['/api/status','/api/profiles'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){

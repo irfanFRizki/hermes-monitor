@@ -36,7 +36,28 @@ jobs:
       - run: npx cap sync android
       - name: Generate Android launcher icon
         run: npx @capacitor/assets generate --android
+      - name: Nomor versi
+        run: |
+          G=android/app/build.gradle
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" $G
+          if [ "$GITHUB_REF_TYPE" = tag ]; then sed -i "s/versionName \"1.0\"/versionName \"${GITHUB_REF_NAME#v}\"/" $G; fi
+          grep -E 'versionCode|versionName' $G
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Tanda tangan tetap
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::warning::Secret keystore belum diisi, APK memakai tanda tangan debug yang berubah tiap build"
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$SIGNER" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS "$APK"
+          "$SIGNER" verify --print-certs "$APK"
+          rm "$RUNNER_TEMP/release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-monitor-apk
