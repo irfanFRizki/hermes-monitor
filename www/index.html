@@ -100,7 +100,11 @@ input:focus{outline:1px solid var(--g)}
     <section class="view" id="v-router">
       <div class="kpis" id="kpis"></div>
       <h2>Provider</h2><div id="provs"></div>
-      <h2>Request terakhir</h2><div class="chips" id="recent"></div>
+    </section>
+    <section class="view" id="v-quota">
+      <div class="row"><h2 style="margin-top:4px">Kuota per koneksi</h2><button class="chip" id="quota-refresh">Refresh</button></div>
+      <div class="note" id="quota-age">Demo · cache belum diperbarui</div>
+      <div class="prov" id="quota-lowest" hidden></div><div id="quotas"></div>
     </section>
     <section class="view" id="v-set">
       <div class="sw"><span>Mode demo (data simulasi)</span><input type="checkbox" id="c-demo"></div>
@@ -133,7 +137,8 @@ input:focus{outline:1px solid var(--g)}
     <button data-t="office" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Kantor</button>
     <button data-t="cards"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Agen</button>
     <button data-t="router"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Router</button>
-    <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Setelan</button>
+    <button data-t="quota"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-8m4 8V4"/></svg>Kuota</button>
+    <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l-2-1.5 2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Setelan</button>
   </nav>
 </div>
 
@@ -248,18 +253,21 @@ const arr=x=>Array.isArray(x)?x:(x&&(x.sessions||x.items||x.data||x.details||x.r
 const num=(o,...k)=>{for(const x of k)if(o&&o[x]!=null&&!isNaN(+o[x]))return +o[x];return 0};
 
 async function pollHermes(){
-  const base=S.cfg.hurl;if(!base){S.link.h='off';return}
+  const base=S.cfg.bridge?(S.cfg.hurl||S.cfg.burl):S.cfg.hurl;if(!base){S.link.h='off';return}
   try{
-    const [st,se]=await Promise.all([jget(base,'/api/status',S.cfg.htok,'hermes').catch(()=>null),jget(base,'/api/sessions',S.cfg.htok,'hermes')]);
+    const [st,se]=await Promise.all([jget(base,'/api/status',S.cfg.htok,'hermes').catch(()=>null),jget(base,'/api/profiles',S.cfg.htok,'hermes')]);
     const now=Date.now(),groups=new Map();
-    for(const s of arr(se)){
-      const prof=s.profile||s.agent||s.source||s.platform||'hermes';
+    const profileRows=Array.isArray(se.profiles)?se.profiles:[];
+    for(const profile of profileRows){
+      const prof=profile.profile;
+      for(const s of (profile.sessions||[])){
       const last=toMs(s.last_active||s.updated_at||s.last_message_at||s.ended_at||s.started_at);
       const g=groups.get(prof)||{last:0,tokens:0,msgs:0,model:'',preview:'',err:false,status:'standby'};
       g.tokens+=num(s,'total_tokens','token_count')||(num(s,'input_tokens')+num(s,'output_tokens'));
       g.msgs+=num(s,'message_count','messages','n_messages');
       if(last>=g.last){g.last=last;g.model=s.model||g.model;g.preview=s.preview||s.title||g.preview;g.err=/err|fail/i.test(s.status||s.end_reason||'')}
       groups.set(prof,g);
+      }
     }
     const gwDown=st&&st.gateway_running===false;
     const seen=new Set();
@@ -276,7 +284,7 @@ async function pollHermes(){
   }catch(e){S.link.h='bad';S.hErr=e.message}
 }
 async function pollRouter(){
-  const base=S.cfg.rurl;if(!base){S.link.r='off';return}
+  const base=S.cfg.bridge?(S.cfg.rurl||S.cfg.burl):S.cfg.rurl;if(!base){S.link.r='off';return}
   try{
     const [st,rd,an]=await Promise.all([jget(base,'/api/usage/stats?period=24h',S.cfg.rtok,'router').catch(()=>jget(base,'/api/usage/stats',S.cfg.rtok,'router').catch(()=>null)),
       jget(base,'/api/usage/request-details?page=1&pageSize=20',S.cfg.rtok,'router').catch(()=>null),
@@ -290,15 +298,16 @@ async function pollRouter(){
     const bp=usage.byProvider||usage.by_provider||usage.providers||{};
     const list=Array.isArray(bp)?bp:Object.entries(bp).map(([k,v])=>({name:k,...(typeof v==='object'?v:{requests:v})}));
     const old=new Map(R.providers.map(p=>[p.id,p]));
+    const qm=providerQuotaMap();
     R.providers=list.map(p=>{const id=p.name||p.provider||p.id;const o=old.get(id)||{};
-      return {id,name:id,reqs:num(p,'requests','totalRequests','count'),quota:p.quota!=null?+p.quota:(o.quota!=null?o.quota:-1),latency:num(p,'avgLatency','latency')||o.latency||0,state:o.state||'idle'}});
-    const rec=arr(rd).slice(0,24).map(r=>({prov:r.provider||r.providerId||'?',model:r.model||'',status:+(r.status||r.statusCode||200),lat:num(r,'latency','latencyMs','duration'),tok:num(r,'totalTokens','tokens')||(num(r,'promptTokens','prompt_tokens')+num(r,'completionTokens','completion_tokens')),key:r.id||r.timestamp||r.createdAt}));
+      return {id,name:id,reqs:num(p,'requests','totalRequests','count'),quota:qm.has(id)?qm.get(id):(p.quota!=null?+p.quota:(o.quota!=null?o.quota:-1)),latency:num(p,'avgLatency','latency')||o.latency||0,state:o.state||'idle'}});
+    const rec=arr(rd).slice(0,24).map(r=>({prov:r.provider||r.providerId||'?',model:r.model||'',profile:r.profile_guess||'',status:+(r.status||r.statusCode||200),lat:num(r,'latency','latencyMs','duration'),tok:num(r,'totalTokens','tokens')||(num(r,'promptTokens','prompt_tokens')+num(r,'completionTokens','completion_tokens')),key:r.id||r.timestamp||r.createdAt}));
     if(rec.length){
       const newest=rec[0].key;
       if(R.lastKey&&newest!==R.lastKey){
         for(const r of rec){if(r.key===R.lastKey)break;
-          const act=[...S.agents.values()].filter(a=>a.state==='working');
-          spawnPacket((act.length?pick(act):pick([...S.agents.values()]||[{id:''}])||{id:''}).id,r.prov,r.status>=400)}
+          if(r.profile&&S.agents.has(r.profile))spawnPacket(r.profile,r.prov,r.status>=400);
+          else spawnHubPacket(r.prov,r.status>=400)}
       }
       R.lastKey=newest;R.recent=rec;
     }
@@ -310,7 +319,7 @@ async function pollRouter(){
 /* ================= polling loop ================= */
 let pollTimer=null;
 function restart(){
-  clearInterval(pollTimer);S.packets=[];
+  clearInterval(pollTimer);S.packets=[];quotaCache=null;quotaVisibility();
   if(S.cfg.demo){S.link.h=S.link.r='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
   S.agents.clear();S.router.providers=[];S.router.recent=[];S.router.lastKey=null;
   const go=async()=>{await Promise.all([pollHermes(),pollRouter()]);renderData()};
@@ -322,6 +331,7 @@ function spawnPacket(agentId,provName,err){
   if(S.packets.length>40)return;
   S.packets.push({a:agentId,p:provName,t:0,err:!!err,sp:rnd(.45,.7)});
 }
+function spawnHubPacket(provName,err){if(S.packets.length<40)S.packets.push({a:'',p:provName,t:.5,err:!!err,sp:rnd(.45,.7),hub:true})}
 
 /* ================= office canvas ================= */
 const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1,lay=null;
@@ -423,9 +433,9 @@ function frame(now){
   for(const a of lay.list)drawAgent(a,lay.pos[a.id],lay.u,t);
   // packets
   for(let i=S.packets.length-1;i>=0;i--){const p=S.packets[i];p.t+=dt*p.sp;
-    const a=lay.pos[p.a]||lay.pos[lay.list[0]&&lay.list[0].id],q=lay.pp[p.p]||lay.pp[Object.keys(lay.pp)[0]];
-    if(!a||!q||p.t>=1){if(q){S.flash[p.p]=Date.now();q.p.state=p.err?'error':'active'}S.packets.splice(i,1);continue}
-    const h=lay.hub,seg=p.t<.5,s=seg?p.t*2:(p.t-.5)*2,e=s*s*(3-2*s);
+    const a=p.hub?null:lay.pos[p.a],q=lay.pp[p.p]||lay.pp[Object.keys(lay.pp)[0]];
+    if((!p.hub&&!a)||!q||p.t>=1){if(q){S.flash[p.p]=Date.now();q.p.state=p.err?'error':'active'}S.packets.splice(i,1);continue}
+    const h=lay.hub,seg=p.hub?false:p.t<.5,s=p.hub?p.t:(seg?p.t*2:(p.t-.5)*2),e=s*s*(3-2*s);
     const from=seg?{x:a.x,y:a.y+lay.u*6}:{x:h.x,y:h.y+lay.u*7},to=seg?{x:h.x,y:h.y-lay.u*7}:{x:q.x,y:q.y-lay.u*6};
     const x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e,c=p.err?COL.error:seg?COL.working:COL.idle;
     const g=ctx.createRadialGradient(x,y,0,x,y,lay.u*4);g.addColorStop(0,c);g.addColorStop(1,c+'00');ctx.fillStyle=g;ctx.fillRect(x-lay.u*4,y-lay.u*4,lay.u*8,lay.u*8);
@@ -444,7 +454,7 @@ function renderData(){
   // header
   [['lh','h'],['lr','r']].forEach(([id,k])=>{const el=$('#'+id),v=S.link[k];el.className=v==='ok'?'ok':v==='bad'?'bad':v==='demo'?'demo':''});
   $('#lh').lastChild.textContent=S.link.h==='demo'?'demo':'hermes';$('#lr').lastChild.textContent='9router';$('#lr').style.display=S.link.r==='demo'?'none':'';
-  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();
+  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();else if(S.tab==='quota')renderQuota();
 }
 function renderCards(){
   const list=[...S.agents.values()].sort((a,b)=>({working:0,error:1,idle:2,offline:3}[a.state]-{working:0,error:1,idle:2,offline:3}[b.state])||a.name.localeCompare(b.name));
@@ -454,19 +464,130 @@ function renderCards(){
     <div class="say">${a.tool?esc(a.tool):'<span style="color:#44525d">— tidak ada aktivitas —</span>'}</div>
     <div class="stats"><div class="stat"><small>token</small><b>${fmt(a.tokens)}</b></div><div class="stat"><small>pesan</small><b>${fmt(a.msgs)}</b></div><div class="stat"><small>aktif</small><b>${ago(a.last)}</b></div></div>${spark(a.hist,col)}</div>`}).join('');
 }
+let quotaCache=null,quotaTimer=null,quotaLoading=false;
+function providerQuotaMap(){
+  const m=new Map();
+  if(S.cfg.demo)return m;
+  const conns=quotaCache&&Array.isArray(quotaCache.connections)?quotaCache.connections:[];
+  for(const c of conns){
+    if(!c||!c.provider||!c.supported||!c.active||!Array.isArray(c.quotas))continue;
+    for(const q of c.quotas){
+      if(q&&q.remaining_pct!=null&&!isNaN(+q.remaining_pct)){
+        const pct=+q.remaining_pct,cur=m.get(c.provider);
+        if(cur==null||pct<cur)m.set(c.provider,pct);
+      }
+    }
+  }
+  return m;
+}
+function applyQuotaToProviders(){
+  if(S.cfg.demo)return;
+  const m=providerQuotaMap();
+  for(const p of S.router.providers){
+    if(m.has(p.id))p.quota=m.get(p.id);
+  }
+}
+function fmtReset(v){
+  const ms=typeof v==='number'?v:toMs(v);
+  if(!ms)return'';
+  const m=Math.max(0,Math.ceil((ms-Date.now())/60000));
+  return m<60?m+' mnt':m<1440?Math.ceil(m/60)+' jam':Math.ceil(m/1440)+' hr';
+}
+async function refreshQuota(manual){
+  const now=Date.now();
+  if(S.cfg.demo){
+    quotaCache={demo:true,items:S.router.providers.map((p,i)=>({provider:p.name,account:'Akun '+(i+1),remaining:Math.max(0,Math.min(100,Math.round(p.quota))),resetAt:(Math.floor(now/86400000)+1)*86400000})),connections:[],updatedAt:now,err:''};
+    renderQuota();
+    return;
+  }
+  if(!S.cfg.bridge||!S.cfg.burl){
+    quotaCache={demo:false,items:[],connections:[],updatedAt:now,err:'Mode bridge diperlukan untuk kuota live.'};
+    renderQuota();
+    return;
+  }
+  if(quotaLoading&&!manual)return;
+  quotaLoading=true;
+  if(S.tab==='quota')$('#quota-age').textContent='Memuat kuota dari bridge…';
+  try{
+    const res=await jget(S.cfg.burl,'/api/quota',S.cfg.rtok,'router');
+    const connections=res&&Array.isArray(res.connections)?res.connections:[];
+    quotaCache={demo:false,connections,updatedAt:Date.now(),err:''};
+    applyQuotaToProviders();
+  }catch(e){
+    const prev=quotaCache&&!quotaCache.demo?quotaCache.connections:[];
+    quotaCache={demo:false,connections:prev,updatedAt:quotaCache?quotaCache.updatedAt:Date.now(),err:e.message||'Gagal memuat kuota'};
+  }finally{
+    quotaLoading=false;
+    renderQuota();
+    if(S.tab==='router')renderRouter();
+  }
+}
+function renderQuota(){
+  if(S.cfg.demo){
+    if(!quotaCache||!quotaCache.demo)refreshQuota();
+    const items=quotaCache&&quotaCache.items||[];
+    const age=quotaCache?Math.max(0,Math.floor((Date.now()-quotaCache.updatedAt)/1000)):null;
+    $('#quota-age').textContent=age===null?'Demo · belum diperbarui':`Demo · diperbarui ${age} dtk lalu`;
+    const lowest=items.length?items.reduce((a,b)=>a.remaining<=b.remaining?a:b):null,summary=$('#quota-lowest');
+    summary.hidden=!lowest;
+    if(lowest){const color=lowest.remaining<20?'var(--r)':lowest.remaining<=50?'var(--y)':'var(--g)';summary.innerHTML=`<div class="row"><b style="font:700 12px var(--mono)">TERENDAH · ${esc(lowest.provider)}</b><span>${lowest.remaining}% sisa</span></div><div class="bar"><i style="width:${lowest.remaining}%;background:${color}"></i></div>`}
+    $('#quotas').innerHTML=items.length?items.map(x=>{const pct=x.remaining,color=pct<20?'var(--r)':pct<=50?'var(--y)':'var(--g)';return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(x.provider)} · ${esc(x.account)}</b><span class="pill idle"><i></i>DEMO</span></div><div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>Kuota harian</span><span>${pct}% sisa · reset ${fmtReset(x.resetAt)}</span></div><div class="bar"><i style="width:${pct}%;background:${color}"></i></div></div>`}).join(''):'<div class="empty">Belum ada data demo.</div>';
+    return;
+  }
+  const conns=quotaCache&&Array.isArray(quotaCache.connections)?quotaCache.connections:[];
+  const age=quotaCache?Math.max(0,Math.floor((Date.now()-quotaCache.updatedAt)/1000)):null;
+  $('#quota-age').textContent=quotaCache?(quotaCache.err?`Bridge · ${quotaCache.err}`:`Bridge · diperbarui ${age} dtk lalu (${conns.length} koneksi)`):'Bridge · belum diperbarui';
+  let lowest=null;
+  for(const c of conns){
+    if(!c||!c.active||!c.supported||!Array.isArray(c.quotas))continue;
+    for(const q of c.quotas){
+      if(q&&q.remaining_pct!=null&&!isNaN(+q.remaining_pct)){
+        const pct=Math.max(0,Math.min(100,+q.remaining_pct));
+        if(!lowest||pct<lowest.pct)lowest={provider:c.provider,account:c.account||c.id,pct};
+      }
+    }
+  }
+  const summary=$('#quota-lowest');
+  summary.hidden=!lowest;
+  if(lowest){const color=lowest.pct<20?'var(--r)':lowest.pct<=50?'var(--y)':'var(--g)';summary.innerHTML=`<div class="row"><b style="font:700 12px var(--mono)">TERENDAH · ${esc(lowest.provider)} (${esc(lowest.account)})</b><span>${Math.round(lowest.pct)}% sisa</span></div><div class="bar"><i style="width:${lowest.pct}%;background:${color}"></i></div>`}
+  if(!conns.length){
+    $('#quotas').innerHTML=`<div class="empty">${esc((quotaCache&&quotaCache.err)||'Belum ada data kuota koneksi.')}</div>`;
+    return;
+  }
+  const sorted=[...conns].sort((a,b)=>((b.supported&&b.active)?1:0)-((a.supported&&a.active)?1:0)||(b.active?1:0)-(a.active?1:0)||String(a.provider||'').localeCompare(String(b.provider||''))||String(a.account||'').localeCompare(String(b.account||'')));
+  $('#quotas').innerHTML=sorted.map(c=>{
+    const pillCls=c.error?'error':!c.active?'offline':!c.supported?'offline':'working';
+    const pillTxt=c.error?'ERROR':!c.active?'NONAKTIF':!c.supported?'NO QUOTA':'AKTIF';
+    const body=c.error?`<div class="note" style="color:var(--r)">${esc(c.error)}</div>`:
+      (!c.supported||!Array.isArray(c.quotas)||!c.quotas.length)?'<div class="note">Kuota tidak tersedia untuk koneksi ini.</div>':
+      c.quotas.map(q=>{
+        const pct=(q.remaining_pct!=null&&!isNaN(+q.remaining_pct))?Math.max(0,Math.min(100,+q.remaining_pct)):null;
+        const color=pct==null?'#55636e':pct<20?'var(--r)':pct<=50?'var(--y)':'var(--g)';
+        const nums=(q.used!=null&&q.total!=null)?`${fmt(q.used)}/${fmt(q.total)}`:'';
+        const rst=fmtReset(q.reset_at);
+        const right=[pct!=null?Math.round(pct)+'% sisa':'',nums,rst?'reset '+rst:''].filter(Boolean).join(' · ');
+        return `<div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>${esc(q.label||'Kuota')}</span><span>${esc(right)}</span></div>${pct!=null?`<div class="bar"><i style="width:${pct}%;background:${color}"></i></div>`:''}`;
+      }).join('');
+    return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(c.provider)} · ${esc(c.account||c.id)}</b><span class="pill ${pillCls}"><i></i>${pillTxt}</span></div>${body}</div>`;
+  }).join('');
+}
+$('#quota-refresh').onclick=()=>refreshQuota(true);
+function quotaVisibility(){
+  clearInterval(quotaTimer);quotaTimer=null;
+  if(S.tab==='quota'){if(!quotaCache)refreshQuota();quotaTimer=setInterval(()=>{if(S.tab!=='quota'){clearInterval(quotaTimer);quotaTimer=null;return}refreshQuota()},60000)}
+}
 function renderRouter(){
   const R=S.router;
   $('#kpis').innerHTML=[['request',fmt(R.req)],['token masuk',fmt(R.tin)],['token keluar',fmt(R.tout)],['estimasi biaya','$'+(+R.cost).toFixed(2)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
   $('#provs').innerHTML=R.providers.length?R.providers.map(p=>{const q=p.quota,c=q<20?'var(--r)':q<50?'var(--y)':'var(--g)';
     return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(p.name)}</b><span class="pill ${p.state==='error'?'error':p.state==='active'?'working':'idle'}"><i></i>${p.state==='active'?'AKTIF':p.state==='error'?'ERROR':'IDLE'}</span></div>
     <div class="row" style="margin-top:6px;font:400 11px var(--mono);color:var(--dim)"><span>${fmt(p.reqs)} req</span><span>${p.latency?p.latency+' ms':''}</span><span>${q>=0?Math.round(q)+'% kuota':''}</span></div>${q>=0?`<div class="bar"><i style="width:${q}%;background:${c}"></i></div>`:''}</div>`}).join(''):`<div class="empty">${S.link.r==='bad'?'9router tidak terjangkau.<br>'+esc(S.rErr||''):'Belum ada data provider.'}</div>`;
-  $('#recent').innerHTML=R.recent.map(r=>`<span class="chip ${r.status>=400?'err':'ok'}">${esc(r.prov)} · ${r.status}${r.lat?' · '+r.lat+'ms':''}</span>`).join('')||'<span class="chip">kosong</span>';
 }
 
 /* ================= nav & settings ================= */
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
-  if(S.tab==='office'){resize()}renderData()});
+  if(S.tab==='office'){resize()}quotaVisibility();renderData()});
 function fillSet(){$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-int').value=S.cfg.int}
 function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,cfid:$('#c-cfid').value.trim(),cfsec:$('#c-cfsec').value.trim()||S.cfg.cfsec,int:+$('#c-int').value||4}}
 $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
