@@ -29,7 +29,7 @@ Arti status agen:
 | Bekerja | Aktivitas terakhir kurang dari 20 detik lalu |
 | Error | Sesi terakhir gagal, dalam 60 detik terakhir |
 | Standby | Selain kondisi di atas |
-| Offline | Gateway Hermes tidak berjalan |
+| Offline | Gateway Hermes, atau gateway profil tersebut, tidak berjalan |
 
 ## Instalasi
 
@@ -56,7 +56,25 @@ dan meneruskan data 9router.
 | Bridge key | key milik bridge |
 | Cloudflare Access Client ID / Secret | opsional, jika bridge ada di belakang Cloudflare Access |
 
-> Kode bridge **tidak termasuk** di repo ini. Service-nya harus sudah berjalan, dengan endpoint di bagian [Endpoint](#endpoint).
+#### Memasang bridge di Raspi
+
+Kodenya ada di `raspi/bridge.py`. Ia mendengarkan di `192.168.7.1:8799` dan `127.0.0.1:8799`;
+kalau IP LAN Raspi berbeda, ubah `LISTEN` di file itu.
+
+```sh
+mkdir -p /root/hermes-bridge && chmod 700 /root/hermes-bridge
+B=https://raw.githubusercontent.com/irfanFRizki/hermes-monitor/feature/hermes-monitor-app/raspi
+wget -O /root/hermes-bridge/bridge.py $B/bridge.py
+wget -O /etc/init.d/hermes-bridge $B/hermes-bridge.init
+chmod +x /etc/init.d/hermes-bridge
+# isi password dashboard 9router
+(umask 077; echo 'ROUTER_PASSWORD=ganti-ini' > /root/hermes-bridge/.env)
+vi /root/hermes-bridge/.env
+/etc/init.d/hermes-bridge enable && /etc/init.d/hermes-bridge start
+cat /root/hermes-bridge/bridge.key   # dibuat otomatis, isikan ke aplikasi
+```
+
+File `.env` dan `bridge.key` berisi rahasia. Jangan di-commit.
 
 ### Mode langsung
 
@@ -181,7 +199,7 @@ Tanpa kedua secret itu, build tetap jalan dengan tanda tangan debug.
 ```
 www/index.html        seluruh aplikasi (HTML, CSS, JavaScript)
 assets/               ikon aplikasi
-raspi/                layanan statistik Raspi
+raspi/                bridge dan layanan statistik Raspi
 qa/                   screenshot tampilan
 capacitor.config.json konfigurasi Capacitor (com.irfan.hermesmonitor)
 .github/workflows/    build APK
