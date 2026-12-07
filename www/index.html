@@ -450,37 +450,41 @@ function agentBase(a,t){const h=hue(a.name),work=a.state==='working',err=a.state
 
 const THEMES={
 kantor:{title:'HERMES OFFICE',
-  bg(){ctx.strokeStyle='#0f161b';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<W;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=0;y<H;y+=24){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();ctx.fillStyle='#ffffff22';ctx.fillRect(0,H*.78,W,1)},
+  bg(t){const o=(t*8)%24;ctx.strokeStyle='#0f161b';ctx.lineWidth=1;ctx.beginPath();for(let x=o;x<W;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=o;y<H;y+=24){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();ctx.fillStyle='#ffffff22';ctx.fillRect(0,H*.78,W,1);
+    walker(t,x=>{const y=H*.78,l=Math.sin(t*9)*4;ctx.strokeStyle='#6c7d8b';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x,y-10);ctx.lineTo(x-l,y);ctx.moveTo(x,y-10);ctx.lineTo(x+l,y);ctx.stroke();rr(x-4,y-21,8,12,3,'#3d6b8a');circle(x,y-26,4.5,'#f1c9a5')})},
   agent:drawAgent,hub:drawHub,provider:drawProvider,
   packet(x,y,c,u){glow(x,y,u*4,c);circle(x,y,u*1.4,c);circle(x,y,u*.7,'#fff')}},
 
 gudang:{title:'HERMES WAREHOUSE',
-  bg(){ctx.strokeStyle='#141c22';ctx.lineWidth=1;ctx.beginPath();for(let y=40;y<H*.55;y+=H*.27){ctx.moveTo(0,y);ctx.lineTo(W,y)}for(let x=8;x<W;x+=W/6){ctx.moveTo(x,24);ctx.lineTo(x,H*.55)}ctx.stroke();
-    for(let x=0;x<W;x+=20){ctx.fillStyle='#ffcf4a33';ctx.fillRect(x,H*.78,10,3)}},
-  agent(a,c,u,t){const s=agentBase(a,t),drive=s.work?Math.sin(t*2+s.h)*u*2.5:0,cx=c.x+s.shake*u*.5+drive,cy=c.y;
+  bg(t){ctx.strokeStyle='#141c22';ctx.lineWidth=1;ctx.beginPath();for(let y=40;y<H*.55;y+=H*.27){ctx.moveTo(0,y);ctx.lineTo(W,y)}for(let x=8;x<W;x+=W/6){ctx.moveTo(x,24);ctx.lineTo(x,H*.55)}ctx.stroke();
+    for(let x=(t*22)%20-20;x<W;x+=20){ctx.fillStyle='#ffcf4a33';ctx.fillRect(x,H*.78,10,3)}
+    walker(t,(x,d)=>{const y=H*.78-8;rr(x-9,y-6,18,9,2,'#8a6a1f');rr(x-5+d*2,y-14,9,8,1,'#b8874a');circle(x-5,y+5,3,'#55636e');circle(x+5,y+5,3,'#55636e')})},
+  agent(a,c,u,t){const s=agentBase(a,t),cx=c.x+s.shake*u*.5,cy=c.y;
     ctx.save();ctx.globalAlpha=s.off?.45:1;if(s.work||s.err)glow(cx,cy,u*14,s.col);
+    ctx.save();ctx.translate(cx,0);ctx.scale(c.dir||1,1);ctx.translate(-cx,0);
     ctx.strokeStyle='#6c7d8b';ctx.lineWidth=u*.7;ctx.beginPath();ctx.moveTo(cx+u*5,cy-u*9);ctx.lineTo(cx+u*5,cy+u*3);ctx.lineTo(cx+u*10,cy+u*3);ctx.stroke();
     const lift=s.work?(Math.sin(t*3+s.h)+1)*u*2:0;rr(cx+u*5.6,cy-u*1.5-lift,u*4.4,u*4,u*.5,'#b8874a');ctx.fillStyle='#7a5530';ctx.fillRect(cx+u*7.4,cy-u*1.5-lift,u*.8,u*4);
     rr(cx-u*8,cy-u*1,u*13,u*5,u*1.2,s.body);ctx.strokeStyle='#9fb3c2';ctx.lineWidth=u*.5;ctx.beginPath();ctx.moveTo(cx-u*5,cy-u*1);ctx.lineTo(cx-u*5,cy-u*8);ctx.lineTo(cx+u*2,cy-u*8);ctx.lineTo(cx+u*3,cy-u*1);ctx.stroke();
     circle(cx-u*1.5,cy-u*4.5,u*2,'#f1c9a5');rr(cx-u*3.7,cy-u*7.4,u*4.4,u*1.8,u*.9,'#ffcf4a');
-    for(const wx of [-5,2.5]){circle(cx+u*wx,cy+u*4.5,u*2.1,'#0c1115');ring(cx+u*wx,cy+u*4.5,u*2.1,'#55636e',u*.5);const g=s.work?t*8:0;ctx.fillStyle='#9fb3c2';ctx.fillRect(cx+u*wx+Math.cos(g)*u*.9-u*.3,cy+u*4.5+Math.sin(g)*u*.9-u*.3,u*.6,u*.6)}
+    for(const wx of [-5,2.5]){circle(cx+u*wx,cy+u*4.5,u*2.1,'#0c1115');ring(cx+u*wx,cy+u*4.5,u*2.1,'#55636e',u*.5);const g=s.off?0:t*(s.work?10:4);ctx.fillStyle='#9fb3c2';ctx.fillRect(cx+u*wx+Math.cos(g)*u*.9-u*.3,cy+u*4.5+Math.sin(g)*u*.9-u*.3,u*.6,u*.6)}
     if(s.work||s.err)circle(cx-u*5,cy-u*9,u*.9,Math.sin(t*10)>0?s.col:'#1d2a33');
-    if(s.idle)zzz(cx,cy-u*10,u,t);ctx.restore();overlay(a,c,u,cx,0)},
+    ctx.restore();if(s.idle)zzz(cx,cy-u*10,u,t);ctx.restore();overlay(a,c,u,cx,0)},
   hub(hub,u,t,busy){const w=Math.min(W*.56,u*56),h=u*13,x=hub.x-w/2,y=hub.y-h/2;
     rr(x,y,w,h,u*1.5,'#151d23');box(x,y,w,h,u*1.5,'#ffcf4a88',1.2);
     ctx.textAlign='left';ctx.fillStyle='#ffcf4a';ctx.font=font(u*3.8);ctx.fillText('9ROUTER',x+u*3,y+u*5);
     ctx.fillStyle='#6c7d8b';ctx.font=font(u*2.6,400);ctx.fillText(fmt(S.router.req)+' req · '+fmt(S.router.tin+S.router.tout)+' tok',x+u*3,y+u*8.8);
-    for(let i=0;i<w-u*4;i+=u*3.5){const o=busy?(t*u*8)%(u*3.5):0;circle(x+u*2+i+o,y+h-u*1.6,u*.9,'#55636e')}},
+    for(let i=0;i<w-u*4;i+=u*3.5){const o=(t*u*(busy?10:3))%(u*3.5);circle(x+u*2+i+o,y+h-u*1.6,u*.9,'#55636e')}},
   provider(p,pos,u,t){const w=Math.min(W/Math.max(S.router.providers.length,1)-6,u*20),x=pos.x-w/2,y=pos.y-u*6,col=provColor(p);
     rr(x,y,w*.68,u*9,u,'#10171d');box(x,y,w*.68,u*9,u,col,1.4);rr(x+w*.7,y+u*3,w*.3,u*6,u,col);
     circle(x+w*.2,y+u*10,u*1.4,'#55636e');circle(x+w*.8,y+u*10,u*1.4,'#55636e');quotaBar(p,x+u,y+u*6.6,w*.68-u*2,u);provName(p,pos.x,y+u*15,u)},
   packet(x,y,c,u){rr(x-u*2,y-u*2,u*4,u*4,u*.5,'#b8874a');box(x-u*2,y-u*2,u*4,u*4,u*.5,c,1.5);ctx.fillStyle=c;ctx.fillRect(x-u*.4,y-u*2,u*.8,u*4)}},
 
 angkasa:{title:'HERMES SPACE',
-  bg(t){for(let i=0;i<60;i++){ctx.globalAlpha=.25+.35*Math.abs(Math.sin(t+i));circle((i*97.3)%W,(i*53.7+t*(2+i%3*2))%H,i%7?1:1.7,'#d8e2ea')}ctx.globalAlpha=1},
+  bg(t){for(let i=0;i<60;i++){ctx.globalAlpha=.25+.35*Math.abs(Math.sin(t+i));circle((i*97.3)%W,(i*53.7+t*(8+i%3*10))%H,i%7?1:1.7,'#d8e2ea')}ctx.globalAlpha=1;
+    const k=(t%5)/1.2;if(k<1){const x=W*(1-k),y=H*.08+k*H*.35;ctx.strokeStyle='#d8e2ea55';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+34,y-16);ctx.stroke()}},
   agent(a,c,u,t){const s=agentBase(a,t),bob=s.off?0:Math.sin(t*(s.work?4:1.2)+s.h)*u*(s.work?.8:1.2),cx=c.x+s.shake*u*.6,cy=c.y,y=cy-u*2+bob;
     ctx.save();ctx.globalAlpha=s.off?.45:1;if(s.work||s.err)glow(cx,y,u*14,s.col);
-    if(s.work){const f=u*(4+Math.sin(t*25+s.h)*1.5);ctx.fillStyle='#ffcf4a';ctx.beginPath();ctx.moveTo(cx-u*2,y+u*5);ctx.lineTo(cx,y+u*5+f);ctx.lineTo(cx+u*2,y+u*5);ctx.fill()}
+    if(!s.off){const f=u*(s.work?1:.5)*(4+Math.sin(t*25+s.h)*1.5);ctx.fillStyle='#ffcf4a';ctx.beginPath();ctx.moveTo(cx-u*2,y+u*5);ctx.lineTo(cx,y+u*5+f);ctx.lineTo(cx+u*2,y+u*5);ctx.fill()}
     ctx.fillStyle=s.body;ctx.beginPath();ctx.moveTo(cx,y-u*9);ctx.quadraticCurveTo(cx+u*6,y-u*3,cx+u*3.5,y+u*5);ctx.lineTo(cx-u*3.5,y+u*5);ctx.quadraticCurveTo(cx-u*6,y-u*3,cx,y-u*9);ctx.fill();
     for(const d of [-1,1]){ctx.beginPath();ctx.moveTo(cx+d*u*4,y);ctx.lineTo(cx+d*u*8,y+u*6);ctx.lineTo(cx+d*u*3.5,y+u*5);ctx.fill()}
     circle(cx,y-u*2,u*2.4,s.err?'#ff9aa5':'#bfeaff');ring(cx,y-u*2,u*2.4,'#0c1115',u*.6);
@@ -491,7 +495,7 @@ angkasa:{title:'HERMES SPACE',
     ctx.textAlign='center';ctx.fillStyle='#35d0ff';ctx.font=font(u*2.5);ctx.fillText('9ROUTER',hub.x,hub.y+u*.9);
     ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.textAlign='left';ctx.fillText(fmt(S.router.req)+' req',hub.x+u*9,hub.y-u*7)},
   provider(p,pos,u,t){const r=Math.min(W/Math.max(S.router.providers.length,1)/2-4,u*6.5),h=hue(p.name);
-    circle(pos.x,pos.y,r,`hsl(${h},45%,32%)`);circle(pos.x-r*.3,pos.y-r*.3,r*.35,`hsl(${h},55%,48%)`);ring(pos.x,pos.y,r+u,provColor(p),p.state==='idle'?1:2);
+    circle(pos.x,pos.y,r,`hsl(${h},45%,32%)`);circle(pos.x+Math.cos(t+h)*r*.45,pos.y+Math.sin(t+h)*r*.3,r*.3,`hsl(${h},55%,48%)`);ring(pos.x,pos.y,r+u,provColor(p),p.state==='idle'?1:2);
     if(p.state==='active')circle(pos.x+Math.cos(t*4)*(r+u),pos.y+Math.sin(t*4)*(r+u),u,'#fff');
     quotaBar(p,pos.x-r,pos.y+r+u*2,r*2,u);provName(p,pos.x,pos.y+r+u*6.6,u)},
   packet(x,y,c,u){glow(x,y,u*5,c);circle(x,y,u*1.2,'#fff');ring(x,y,u*2,c,1.5)}},
@@ -510,10 +514,30 @@ radar:{title:'HERMES RADAR',
     ctx.textAlign='center';ctx.fillStyle='#39ff88';ctx.font=font(u*2.5);ctx.fillText('9ROUTER',hub.x,hub.y+u*.9);
     ctx.textAlign='left';ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.fillText(fmt(S.router.req)+' req',hub.x+u*10,hub.y-u*5)},
   provider(p,pos,u,t){const r=Math.min(W/Math.max(S.router.providers.length,1)/2-5,u*5.5),col=provColor(p);
-    ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(Math.PI/4);rr(-r*.75,-r*.75,r*1.5,r*1.5,u,'#10171d');box(-r*.75,-r*.75,r*1.5,r*1.5,u,col,1.5);ctx.restore();
+    ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(Math.PI/4+t*(p.state==='active'?2:.5));rr(-r*.75,-r*.75,r*1.5,r*1.5,u,'#10171d');box(-r*.75,-r*.75,r*1.5,r*1.5,u,col,1.5);ctx.restore();
     circle(pos.x,pos.y,u*1.4,p.state==='idle'?'#55636e':col);quotaBar(p,pos.x-r,pos.y+r+u*2,r*2,u);provName(p,pos.x,pos.y+r+u*6.6,u)},
   packet(x,y,c,u){glow(x,y,u*4,c);ctx.fillStyle=c;ctx.fillRect(x-u,y-u,u*2,u*2)}}
 };
+
+/* ================= gerak ================= */
+/* simpangan dalam satuan u; fase diakumulasi supaya tidak melompat saat status berubah */
+const MOTION={
+  kantor:{agent:f=>[Math.sin(f)*5,-Math.abs(Math.sin(f*3))*2],prov:f=>[Math.sin(f)*1.5,Math.sin(f*2)*1.8],hub:f=>[Math.sin(f*.6)*4,Math.sin(f)*1.5]},
+  gudang:{agent:f=>[Math.sin(f)*7,Math.sin(f*8)*.35],prov:f=>[Math.sin(f)*2.5,Math.sin(f*9)*.3],hub:f=>[Math.sin(f*.5)*5,Math.sin(f*7)*.25]},
+  angkasa:{agent:f=>[Math.cos(f)*6.5,Math.sin(f)*4],prov:f=>[Math.cos(f)*2.2,Math.sin(f)*3],hub:f=>[Math.cos(f*.6)*5,Math.sin(f*.6)*2.5]},
+  radar:{agent:f=>[Math.sin(f*1.3)*6,Math.sin(f*2.1)*3.5],prov:f=>[Math.sin(f*1.7)*2,Math.cos(f*1.2)*2.8],hub:f=>[Math.sin(f)*3,Math.sin(f*1.6)*2.5]}
+};
+const SPEED={working:2,idle:.8,error:1.4,offline:0};
+const PH=new Map();
+function moved(key,base,fn,u,dt,speed){
+  let m=PH.get(key);if(!m){m={f:hue(key)/57,amp:speed?1:0};PH.set(key,m)}
+  m.f+=dt*speed;m.amp+=((speed?1:0)-m.amp)*Math.min(1,dt*2);
+  const [dx,dy]=fn(m.f),x=base.x+dx*u*m.amp,dir=m.last!=null&&Math.abs(x-m.last)>.01?(x<m.last?-1:1):(m.dir||1);
+  m.last=x;m.dir=dir;
+  return {...base,x,y:base.y+dy*u*m.amp,dir};
+}
+/* petugas/robot yang mondar-mandir di lantai */
+function walker(t,draw){const span=W+60,x=(t*26)%(span*2);draw(x<span?x-30:span*2-x-30,x<span?1:-1)}
 
 let lastT=performance.now();
 function frame(now){
@@ -528,21 +552,24 @@ function frame(now){
   ctx.fillStyle='#39ff8855';ctx.font=font(10);ctx.textAlign='left';ctx.fillText(th.title,12,18);
   if(!lay.list.length){ctx.fillStyle='#6c7d8b';ctx.textAlign='center';ctx.font="400 12px 'Space Mono',monospace";ctx.fillText(S.cfg.demo?'memuat…':'belum ada sesi Hermes',W/2,H*.3)}
   const busy=lay.list.filter(a=>a.state==='working').length;
+  const mo=MOTION[S.cfg.anim]||MOTION.kantor,P={},PP={},HUB=moved('#hub',lay.hub,mo.hub,lay.u,dt,busy?1.6:.9);
+  for(const a of lay.list)P[a.id]=moved(a.id,lay.pos[a.id],mo.agent,lay.u,dt,SPEED[a.state]??.8);
+  for(const n in lay.pp)PP[n]=moved('p:'+n,lay.pp[n],mo.prov,lay.u,dt,lay.pp[n].p.state==='active'?2:.8);
   // wires
-  for(const a of lay.list){const p=lay.pos[a.id],on=a.state==='working';
+  for(const a of lay.list){const p=P[a.id],on=a.state==='working';
     ctx.strokeStyle=on?'#39ff8866':'#1b252d';ctx.lineWidth=on?1.5:1;ctx.setLineDash(on?[5,5]:[2,6]);ctx.lineDashOffset=on?-t*30:0;
-    ctx.beginPath();ctx.moveTo(p.x,p.y+lay.u*6);ctx.bezierCurveTo(p.x,lay.hub.y-20,lay.hub.x,lay.hub.y-40,lay.hub.x,lay.hub.y-lay.u*7);ctx.stroke()}
-  for(const n in lay.pp){const q=lay.pp[n];ctx.strokeStyle=q.p.state==='active'?'#35d0ff77':'#1b252d';ctx.setLineDash(q.p.state==='active'?[5,5]:[2,6]);ctx.lineDashOffset=-t*30;
-    ctx.beginPath();ctx.moveTo(lay.hub.x,lay.hub.y+lay.u*7);ctx.bezierCurveTo(lay.hub.x,lay.hub.y+50,q.x,q.y-70,q.x,q.y-lay.u*6);ctx.stroke()}
+    ctx.beginPath();ctx.moveTo(p.x,p.y+lay.u*6);ctx.bezierCurveTo(p.x,HUB.y-20,HUB.x,HUB.y-40,HUB.x,HUB.y-lay.u*7);ctx.stroke()}
+  for(const n in PP){const q=PP[n];ctx.strokeStyle=q.p.state==='active'?'#35d0ff77':'#1b252d';ctx.setLineDash(q.p.state==='active'?[5,5]:[2,6]);ctx.lineDashOffset=-t*30;
+    ctx.beginPath();ctx.moveTo(HUB.x,HUB.y+lay.u*7);ctx.bezierCurveTo(HUB.x,HUB.y+50,q.x,q.y-70,q.x,q.y-lay.u*6);ctx.stroke()}
   ctx.setLineDash([]);
-  th.hub(lay.hub,lay.u,t,busy||S.packets.length);
-  for(const n in lay.pp)th.provider(lay.pp[n].p,lay.pp[n],lay.u,t);
-  for(const a of lay.list)th.agent(a,lay.pos[a.id],lay.u,t);
+  th.hub(HUB,lay.u,t,busy||S.packets.length);
+  for(const n in PP)th.provider(PP[n].p,PP[n],lay.u,t);
+  for(const a of lay.list)th.agent(a,P[a.id],lay.u,t);
   // packets
   for(let i=S.packets.length-1;i>=0;i--){const p=S.packets[i];p.t+=dt*p.sp;
-    const a=p.hub?null:lay.pos[p.a],q=lay.pp[p.p]||lay.pp[Object.keys(lay.pp)[0]];
+    const a=p.hub?null:P[p.a],q=PP[p.p]||PP[Object.keys(PP)[0]];
     if((!p.hub&&!a)||!q||p.t>=1){if(q){S.flash[p.p]=Date.now();q.p.state=p.err?'error':'active'}S.packets.splice(i,1);continue}
-    const h=lay.hub,seg=p.hub?false:p.t<.5,s=p.hub?p.t:(seg?p.t*2:(p.t-.5)*2),e=s*s*(3-2*s);
+    const h=HUB,seg=p.hub?false:p.t<.5,s=p.hub?p.t:(seg?p.t*2:(p.t-.5)*2),e=s*s*(3-2*s);
     const from=seg?{x:a.x,y:a.y+lay.u*6}:{x:h.x,y:h.y+lay.u*7},to=seg?{x:h.x,y:h.y-lay.u*7}:{x:q.x,y:q.y-lay.u*6};
     const x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e,c=p.err?COL.error:seg?COL.working:COL.idle;
     th.packet(x,y,c,lay.u)}
