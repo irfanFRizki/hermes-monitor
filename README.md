@@ -100,7 +100,7 @@ Mode bridge memakai header `Authorization: Bearer <bridge key>`:
 | `/router/api/quota` | `{ connections: [{ id, provider, account, active, supported, error, quotas: [{ label, remaining_pct, used, total, reset_at }] }] }` |
 
 **Tes Koneksi** di Setelan menampilkan status HTTP, waktu respons, dan nama field dari `/api/status`,
-`/api/sessions`, `/api/usage/stats`, dan `/api/usage/request-details`.
+`/api/profiles`, `/api/usage/stats`, dan `/api/usage/request-details`.
 
 ## Build APK
 
