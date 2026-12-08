@@ -18,6 +18,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
 header h1{margin:0;font:700 13px var(--mono);letter-spacing:.12em;color:var(--g)}
 header h1 span{color:var(--dim);font-weight:400}
+#update-badge{display:none;margin-left:5px;padding:0;border:0;background:none;color:var(--g);font:700 18px var(--mono);vertical-align:middle;cursor:pointer;animation:pulse 1s infinite}
 .links{display:flex;gap:12px;font:400 11px var(--mono);color:var(--dim)}
 .links i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#37444f;margin-right:5px}
 .links .ok i{background:var(--g);box-shadow:0 0 8px var(--g)}
@@ -94,7 +95,7 @@ input:focus{outline:1px solid var(--g)}
 <body>
 <div id="app">
   <header>
-    <h1>HERMES<span>/</span>MONITOR</h1>
+    <h1>HERMES<span>/</span>MONITOR<button id="update-badge" aria-label="Pembaruan tersedia">•</button></h1>
     <div class="links"><span id="lh"><i></i>hermes</span><span id="lr"><i></i>9router</span></div>
   </header>
   <main>
@@ -169,6 +170,27 @@ input:focus{outline:1px solid var(--g)}
 <script>
 'use strict';
 /* ================= util & state ================= */
+let APP_VERSION = '__APP_VERSION__';
+async function checkUpdate(){
+  try{
+    const register=window.Capacitor?.registerPlugin;
+    if(!register)return;
+    const app=register('App'),browser=register('Browser');
+    APP_VERSION=(await app.getInfo()).version||APP_VERSION;
+    const response=await fetch('https://api.github.com/repos/irfanFRizki/hermes-monitor/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+    if(!response.ok)return;
+    const release=await response.json(),remote=String(release.tag_name||'').replace(/^v/i,'');
+    const parts=v=>v.split('.').map(x=>/^\d+$/.test(x)?Number(x):NaN);
+    const local=parts(APP_VERSION),latest=parts(remote);
+    if(!local.length||!latest.length||[...local,...latest].some(Number.isNaN))return;
+    const newer=latest.some((n,i)=>n>(local[i]||0)&&latest.slice(0,i).every((x,j)=>x===(local[j]||0)));
+    if(!newer)return;
+    const apk=release.assets?.find(a=>a.name===`hermes-monitor-v${remote}.apk`)||release.assets?.find(a=>a.name.endsWith('.apk'));
+    if(!apk)return;
+    const badge=$('#update-badge');badge.style.display='inline-block';
+    badge.onclick=async()=>{if(window.confirm(`Versi ${remote} tersedia (terpasang: ${APP_VERSION}). Unduh APK dan pasang pembaruan?`))await browser.open({url:apk.browser_download_url})};
+  }catch(e){console.warn('Pemeriksaan pembaruan gagal:',e)}
+}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n))};
@@ -832,6 +854,7 @@ $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--
   m.style.color=/ditolak Cloudflare Access/.test(o)?'var(--tx)':(sr?'var(--g)':'var(--tx)');m.textContent=o};
 window.addEventListener('resize',()=>{if(S.tab==='office')resize()});
 fillSet();resize();restart();requestAnimationFrame(frame);
+document.addEventListener('DOMContentLoaded',checkUpdate,{once:true});
 </script>
 </body>
 </html>

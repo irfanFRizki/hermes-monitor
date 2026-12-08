@@ -5,6 +5,8 @@
   "description": "Monitor visual Hermes Agent dan 9router (kantor agen animasi + kartu status)",
   "dependencies": {
     "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.0.0"
   },
   "devDependencies": {
