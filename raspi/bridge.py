@@ -798,6 +798,81 @@ _quota_refresh_thread = None
 _quota_refresh_stop = threading.Event()
 _quota_ready = threading.Event()
 
+# Router endpoint cache: TTL-based snapshot for stats/request-details/chart
+_router_cache_lock = threading.Lock()
+_router_cache = {
+    'stats': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 15.0, 'ready': threading.Event()},
+    'request-details': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 8.0, 'ready': threading.Event()},
+    'chart': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 60.0, 'ready': threading.Event()},
+}
+
+
+def _get_router_cached(cache_key, path, query):
+    """Return endpoint snapshot; concurrent misses wait for the same upstream fetch."""
+    ttl = _router_cache[cache_key]['ttl']
+    key = cache_key + ('?' + query if query else '')
+    with _router_cache_lock:
+        entry = _router_cache.setdefault(key, {
+            'body': None, 'updated_mono': 0.0, 'fetching': False,
+            'ttl': ttl, 'ready': threading.Event(),
+        })
+        if entry['body'] is not None and time.monotonic() - entry['updated_mono'] < ttl:
+            return entry['body']
+        if entry['fetching']:
+            stale = entry['body']
+            ready = entry['ready']
+            owner = False
+        else:
+            entry['fetching'] = True
+            entry['ready'].clear()
+            stale = entry['body']
+            ready = entry['ready']
+            owner = True
+    if not owner:
+        if stale is not None:
+            return stale
+        ready.wait(timeout=UPSTREAM_TIMEOUT + 1)
+        with _router_cache_lock:
+            return entry['body']
+    try:
+        status, body = _fetch_router_upstream(path, query)
+        if path == '/router/api/usage/request-details':
+            body = _sanitize_router_details(body)
+        if status == 200:
+            with _router_cache_lock:
+                entry['body'] = body
+                entry['updated_mono'] = time.monotonic()
+        return body if status == 200 else stale
+    except Exception:
+        return stale
+    finally:
+        with _router_cache_lock:
+            entry['fetching'] = False
+            ready.set()
+
+
+def _fetch_router_upstream(path, query):
+    """Fetch router endpoint with serialized login and bounded retry."""
+    global _ROUTER_COOKIE
+    with _ROUTER_LOCK:
+        if not _ROUTER_COOKIE:
+            _ROUTER_COOKIE = _router_login()
+        token = _ROUTER_COOKIE
+    try:
+        return _router_get(path, query, token)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            bounded_read(exc)
+            raise
+        bounded_read(exc)
+        with _ROUTER_LOCK:
+            if _ROUTER_COOKIE == token:
+                _ROUTER_COOKIE = None
+            if not _ROUTER_COOKIE:
+                _ROUTER_COOKIE = _router_login()
+            retry_token = _ROUTER_COOKIE
+        return _router_get(path, query, retry_token)
+
 
 def _router_get_whitelisted(url):
     """Fetch only fixed whitelisted 9router endpoints using cached auth cookie."""
@@ -1056,6 +1131,22 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) > QUOTA_MAX_BODY:
                 return self.reply(502, {'error': 'response too large'})
             return self.send_raw(200, body)
+        
+        # Cache stats, request-details, chart with TTL
+        cache_key = None
+        if path == '/router/api/usage/stats':
+            cache_key = 'stats'
+        elif path == '/router/api/usage/request-details':
+            cache_key = 'request-details'
+        elif path == '/router/api/usage/chart':
+            cache_key = 'chart'
+        
+        if cache_key:
+            cached_body = _get_router_cached(cache_key, path, query)
+            if cached_body is None:
+                return self.reply(503, {'error': 'upstream unavailable', 'retry_after': 1})
+            return self.send_raw(200, cached_body)
+        
         with _ROUTER_LOCK:
             if not _ROUTER_COOKIE:
                 _ROUTER_COOKIE = _router_login()

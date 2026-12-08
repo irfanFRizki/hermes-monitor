@@ -199,7 +199,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.len
 const toMs=v=>{if(v==null)return 0;if(typeof v==='number')return v<1e12?v*1000:v;const t=Date.parse(v);return isNaN(t)?0:t};
 const COL={working:'#39ff88',idle:'#35d0ff',error:'#ff4d5e',offline:'#55636e'};
 
-const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:7,cfid:'',cfsec:'',surl:'',skey:'',anim:'kantor'};
+const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:15,cfid:'',cfsec:'',surl:'',skey:'',anim:'kantor'};
 function loadCfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('hm_cfg')||'{}'))}catch(e){return {...DEF}}}
 function saveCfg(){try{localStorage.setItem('hm_cfg',JSON.stringify(S.cfg))}catch(e){}}
 
@@ -366,12 +366,17 @@ async function pollRouter(){
 }
 
 /* ================= polling loop ================= */
-let pollTimer=null;
+let pollTimer=null,pollNow=null;
 function restart(){
   clearInterval(pollTimer);resetExtra();S.open=null;S.packets=[];quotaCache=null;quotaVisibility();
   if(S.cfg.demo){S.link.h=S.link.r='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
   S.agents.clear();S.router.providers=[];S.router.recent=[];S.router.lastKey=null;
-  const go=async()=>{await Promise.all([pollHermes(),pollRouter()]);renderData()};
+  const go=async()=>{
+    const visible = (S.tab==='router'||S.tab==='office') && document.visibilityState==='visible';
+    await Promise.all([pollHermes(), visible ? pollRouter() : Promise.resolve()]);
+    renderData();
+  };
+  pollNow=go;
   go();pollTimer=setInterval(go,Math.max(1,S.cfg.int)*1000);
 }
 
@@ -841,7 +846,7 @@ function renderRouter(){
 /* ================= nav & settings ================= */
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
-  if(S.tab==='office'){resize()}quotaVisibility();renderData()});
+  if(S.tab==='office'){resize()}quotaVisibility();renderData();if(pollNow)pollNow()});
 function markAnim(){$$('#c-anim button').forEach(b=>{const on=b.dataset.v===(THEMES[S.cfg.anim]?S.cfg.anim:'kantor');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
 $('#c-anim').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cfg.anim=b.dataset.v;saveCfg();markAnim()});
 function fillSet(){markAnim();$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-surl').value=S.cfg.surl;$('#c-skey').value='';$('#c-int').value=S.cfg.int}
@@ -853,6 +858,7 @@ $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--
     for(const p of ps){const st={},started=performance.now();try{const j=await jget(u,p,t,k,false,st);sr++;o+=n+' '+p.split('?')[0]+' status '+st.status+' ('+Math.round(performance.now()-started)+' ms): keys '+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+'\n'}catch(e){o+=n+' '+p.split('?')[0]+' status '+(st.status||'—')+' ('+Math.round(performance.now()-started)+' ms): '+e.message+'\n'}}}
   m.style.color=/ditolak Cloudflare Access/.test(o)?'var(--tx)':(sr?'var(--g)':'var(--tx)');m.textContent=o};
 window.addEventListener('resize',()=>{if(S.tab==='office')resize()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pollNow)pollNow()});
 fillSet();resize();restart();requestAnimationFrame(frame);
 document.addEventListener('DOMContentLoaded',checkUpdate,{once:true});
 </script>
