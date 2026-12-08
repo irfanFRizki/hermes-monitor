@@ -53,6 +53,9 @@ ALLOWED_QUERY_PARAMS = {
 _lock = threading.Lock()
 _hits = {}
 UPSTREAM_TIMEOUT = 8
+# Pengambilan pertama bisa memakai login (<=UPSTREAM_TIMEOUT) lalu request data (<=UPSTREAM_TIMEOUT)
+FIRST_FETCH_WAIT_S = UPSTREAM_TIMEOUT * 2 + 2
+ROUTER_CACHE_MAX_KEYS = 12
 MAX_QUERY_LEN = 2048
 MAX_VALUE_LEN = 512
 PERCENT_RE = re.compile(r'%(?![0-9A-Fa-f]{2})')
@@ -807,15 +810,30 @@ _router_cache = {
 }
 
 
+_ROUTER_CACHE_BASE_KEYS = ('stats', 'request-details', 'chart')
+
+
+def _evict_router_cache_locked():
+    """Batasi jumlah entri cache per-query agar tidak tumbuh tanpa batas (dipanggil dengan lock)."""
+    extra = [k for k, v in _router_cache.items() if k not in _ROUTER_CACHE_BASE_KEYS and not v['fetching']]
+    while len(_router_cache) > ROUTER_CACHE_MAX_KEYS and extra:
+        oldest = min(extra, key=lambda k: _router_cache[k]['updated_mono'])
+        extra.remove(oldest)
+        del _router_cache[oldest]
+
+
 def _get_router_cached(cache_key, path, query):
     """Return endpoint snapshot; concurrent misses wait for the same upstream fetch."""
     ttl = _router_cache[cache_key]['ttl']
     key = cache_key + ('?' + query if query else '')
     with _router_cache_lock:
-        entry = _router_cache.setdefault(key, {
-            'body': None, 'updated_mono': 0.0, 'fetching': False,
-            'ttl': ttl, 'ready': threading.Event(),
-        })
+        entry = _router_cache.get(key)
+        if entry is None:
+            entry = _router_cache[key] = {
+                'body': None, 'updated_mono': 0.0, 'fetching': False,
+                'ttl': ttl, 'ready': threading.Event(),
+            }
+            _evict_router_cache_locked()
         if entry['body'] is not None and time.monotonic() - entry['updated_mono'] < ttl:
             return entry['body']
         if entry['fetching']:
@@ -831,7 +849,16 @@ def _get_router_cached(cache_key, path, query):
     if not owner:
         if stale is not None:
             return stale
-        ready.wait(timeout=UPSTREAM_TIMEOUT + 1)
+        # Fetch pertama: tunggu event ready sampai pemilik fetch selesai (login + request), bukan timeout tunggal.
+        deadline = time.monotonic() + FIRST_FETCH_WAIT_S
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not ready.wait(timeout=remaining):
+                break
+            with _router_cache_lock:
+                if entry['body'] is not None or not entry['fetching']:
+                    return entry['body']
+            # fetch sebelumnya gagal dan pemilik baru sudah mulai: lanjut menunggu event yang sama
         with _router_cache_lock:
             return entry['body']
     try:
