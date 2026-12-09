@@ -90,6 +90,21 @@ input:focus{outline:1px solid var(--g)}
 .note{font:400 11px/1.5 var(--mono);color:var(--dim);margin-top:10px}
 #msg{font:400 11px/1.5 var(--mono);margin-top:10px;white-space:pre-wrap}
 .empty{padding:40px 10px;text-align:center;color:var(--dim);font:400 12px/1.6 var(--mono)}
+/* perusahaan */
+.corp-svg{width:100%;display:block}
+.corp-svg text{font-family:var(--mono);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.corp-svg circle+text{stroke:none}
+.flow{stroke-dasharray:4 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-10}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.kc{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.kc span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font:700 10px var(--mono);color:var(--dim)}
+.kc span b{color:var(--tx);margin-left:5px}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.tk .t{font:500 13px/1.35 var(--sans);margin:6px 0 4px;word-break:break-word}
+.tk .m{font:400 10px/1.5 var(--mono);color:var(--dim)}
+.ev{font:400 11px/1.6 var(--mono);color:var(--dim);padding:5px 0;border-bottom:1px solid var(--line)}
+.ev b{color:var(--tx);font-weight:700}
 </style>
 </head>
 <body>
@@ -108,6 +123,7 @@ input:focus{outline:1px solid var(--g)}
         <span><b style="background:#55636e"></b>offline</span>
       </div>
     </section>
+    <section class="view" id="v-corp"><div id="corp"><div class="empty">Memuat…</div></div></section>
     <section class="view" id="v-cards"><div class="grid" id="cards"></div></section>
     <section class="view" id="v-router">
       <div class="kpis" id="kpis"></div>
@@ -160,6 +176,7 @@ input:focus{outline:1px solid var(--g)}
   </main>
   <nav id="nav">
     <button data-t="office" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Kantor</button>
+    <button data-t="corp"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5M12 12v4.5"/></svg>Tim</button>
     <button data-t="cards"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Agen</button>
     <button data-t="router"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Router</button>
     <button data-t="quota"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-8m4 8V4"/></svg>Kuota</button>
@@ -644,7 +661,7 @@ function renderData(){
   // header
   [['lh','h'],['lr','r']].forEach(([id,k])=>{const el=$('#'+id),v=S.link[k];el.className=v==='ok'?'ok':v==='bad'?'bad':v==='demo'?'demo':''});
   $('#lh').lastChild.textContent=S.link.h==='demo'?'demo':'hermes';$('#lr').lastChild.textContent='9router';$('#lr').style.display=S.link.r==='demo'?'none':'';
-  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();else if(S.tab==='quota')renderQuota();
+  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();else if(S.tab==='quota')renderQuota();else if(S.tab==='corp')renderCorp();
 }
 function renderCards(){
   const list=[...S.agents.values()].sort((a,b)=>({working:0,error:1,idle:2,offline:3}[a.state]-{working:0,error:1,idle:2,offline:3}[b.state])||a.name.localeCompare(b.name));
@@ -843,10 +860,81 @@ function renderRouter(){
     <div class="row" style="margin-top:6px;font:400 11px var(--mono);color:var(--dim)"><span>${fmt(p.reqs)} req</span><span>${p.latency?p.latency+' ms':''}</span><span>${q>=0?Math.round(q)+'% kuota':''}</span></div>${q>=0?`<div class="bar"><i style="width:${q}%;background:${c}"></i></div>`:''}</div>`}).join(''):`<div class="empty">${S.link.r==='bad'?'9router tidak terjangkau.<br>'+esc(S.rErr||''):'Belum ada data provider.'}</div>`;
 }
 
+/* ================= perusahaan (Kanban antar profil) ================= */
+const ROLE={default:'CEO','openwrt-dev':'Infrastruktur','android-dev':'Aplikasi',manajer:'Gudang',email:'Surat','gas-dev':'Apps Script',reviewer:'Reviewer',openwrt:'Infrastruktur',rea:'Spesialis'};
+const KST={running:['BERJALAN','var(--g)'],ready:['SIAP','var(--c)'],todo:['ANTRE','var(--dim)'],triage:['TRIAGE','var(--dim)'],scheduled:['TERJADWAL','var(--dim)'],blocked:['TERHAMBAT','var(--r)'],review:['REVIEW','var(--y)'],done:['SELESAI','var(--g)']};
+const EVL={created:'tugas dibuat',claimed:'tugas diambil',completed:'tugas selesai',blocked:'terhambat',worker_result:'mengirim hasil',promoted:'tugas siap',unblocked:'dilanjutkan'};
+let corp=null,corpTimer=null,corpBusy=false;
+function demoKanban(){
+  const n=Math.floor(Date.now()/1000),nm=[...S.agents.keys()].filter(x=>x!=='default'),a=i=>nm[i%Math.max(1,nm.length)]||'android-dev';
+  const T=(id,title,i,st,c,s0,s1)=>({id,title,assignee:a(i),created_by:'default',status:st,priority:0,created_at:n-c,started_at:s0?n-s0:null,completed_at:s1?n-s1:null,duration_s:s0&&s1?s0-s1:null,run:null});
+  const tasks=[T('t_d1','Bangun layar tab Tim',3,'running',600,590,0),T('t_d2','Rekap stok gudang harian',0,'done',3000,2990,2700),T('t_d3','Review diff bridge.py',2,'ready',200,0,0),T('t_d4','Cek uptime router',4,'done',5000,4990,4800),T('t_d5','Perbaiki Code.gs rekap order',1,'blocked',900,880,0)];
+  const counts={triage:0,todo:0,scheduled:0,ready:1,running:1,blocked:1,review:0,done:2,archived:0},pm={};
+  tasks.forEach(t=>{const p=pm[t.assignee]||(pm[t.assignee]={profile:t.assignee,assigned:0,done:0,running:0,blocked:0,last_active:0,avg_duration_s:null});p.assigned++;if(t.status==='done')p.done++;if(t.status==='running')p.running++;if(t.status==='blocked')p.blocked++;p.last_active=Math.max(p.last_active,t.completed_at||t.started_at||t.created_at)});
+  const events=tasks.map(t=>({task_id:t.id,kind:t.status==='done'?'completed':t.status==='running'?'claimed':'created',at:t.completed_at||t.started_at||t.created_at,assignee:t.assignee,created_by:'default'})).sort((x,y)=>y.at-x.at);
+  return {ts:n,board:'default',counts,profiles:Object.values(pm),tasks,events,demo:true};
+}
+async function refreshCorp(){
+  if(corpBusy)return;corpBusy=true;
+  try{
+    if(S.cfg.demo)corp=demoKanban();
+    else if(!S.cfg.bridge||!S.cfg.burl)corp={err:'Mode bridge diperlukan untuk data Kanban. Aktifkan di Pengaturan.'};
+    else corp=await jget(S.cfg.burl,'/api/kanban?limit=40',S.cfg.bkey,'hermes');
+  }catch(e){
+    if(corp&&corp.ts)corp.stale=e.message||'gagal';
+    else corp={err:'Kanban belum bisa dimuat ('+(e.message||e)+'). Pastikan bridge sudah diperbarui ke versi terbaru.'};
+  }finally{corpBusy=false;if(S.tab==='corp')renderCorp()}
+}
+function corpVisibility(){
+  clearInterval(corpTimer);corpTimer=null;
+  if(S.tab==='corp'){renderCorp();refreshCorp();corpTimer=setInterval(()=>{if(S.tab!=='corp'){clearInterval(corpTimer);corpTimer=null;return}refreshCorp()},5000)}
+}
+function corpNode(x,y,r,name,role,state,badge){
+  const h=hue(name),c=COL[state]||COL.offline,ini=esc(name.slice(0,1).toUpperCase());
+  return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="hsl(${h},45%,20%)" stroke="${c}" stroke-width="3"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="${r>28?20:16}" font-weight="700" fill="#fff">${ini}</text>`+
+   `<text x="${x}" y="${y+r+15}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">${esc(name.length>13?name.slice(0,12)+'…':name)}</text>`+
+   `<text x="${x}" y="${y+r+28}" text-anchor="middle" font-size="9" fill="var(--dim)">${esc(role)}</text>`+
+   (badge>0?`<circle cx="${x+r-3}" cy="${y-r+3}" r="9" fill="var(--g)"/><text x="${x+r-3}" y="${y-r+7}" text-anchor="middle" font-size="10" font-weight="700" fill="#04120a">${badge}</text>`:'')+'</g>';
+}
+function renderCorp(){
+  const el=$('#corp');if(!el)return;const k=corp;
+  if(!k){el.innerHTML='<div class="empty">Memuat…</div>';return}
+  if(k.err){el.innerHTML=`<div class="empty">${esc(k.err)}</div>`;return}
+  const pm=new Map((k.profiles||[]).map(p=>[p.profile,p])),names=[];
+  for(const n of S.agents.keys())if(n!=='default')names.push(n);
+  for(const p of k.profiles||[])if(p.profile!=='default'&&!names.includes(p.profile))names.push(p.profile);
+  names.sort((a,b)=>(pm.get(b)?.running||0)-(pm.get(a)?.running||0)||a.localeCompare(b));
+  const W=360,cols=3,rowH=118,y0=190,rows=Math.max(1,Math.ceil(names.length/cols)),H=y0+(rows-1)*rowH+66;
+  const st=n=>(S.agents.get(n)||{}).state||'offline';
+  let edges='',nodes='';
+  names.forEach((n,i)=>{
+    const row=Math.floor(i/cols),cnt=Math.min(cols,names.length-row*cols),x=Math.round(W*((i%cols)+1)/(cnt+1)),y=y0+row*rowH;
+    const p=pm.get(n)||{},act=(p.running||0)>0||(k.tasks||[]).some(t=>t.assignee===n&&(t.status==='ready'||t.status==='running'));
+    const sy=y-26,my=(120+sy)/2;
+    edges+=`<path d="M180 98 L180 120 C180 ${my},${x} ${my},${x} ${sy}" fill="none" stroke="${act?'var(--g)':'var(--line)'}" stroke-width="${act?2:1.5}" class="${act?'flow':''}"/>`;
+    nodes+=corpNode(x,y,26,n,ROLE[n]||'Staf',st(n),p.running||0);
+  });
+  const ceoRun=(k.tasks||[]).filter(t=>t.created_by==='default'&&(t.status==='running'||t.status==='ready')).length;
+  const svg=`<svg class="corp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Struktur tim Hermes">`+
+    `<rect x="148" y="6" width="64" height="20" rx="10" fill="var(--panel2)" stroke="var(--line)"/><text x="180" y="20" text-anchor="middle" font-size="10" fill="var(--dim)">kamu</text>`+
+    `<path d="M180 26 L180 40" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 3"/>`+
+    edges+corpNode(180,70,28,'default','CEO',st('default'),ceoRun)+nodes+'</svg>';
+  const c=k.counts||{},chips=['running','ready','blocked','review','todo','done'].map(x=>`<span style="color:${KST[x][1]}">${KST[x][0]}<b>${c[x]||0}</b></span>`).join('');
+  const dur=s=>s==null?'':s<90?Math.round(s)+' dtk':Math.round(s/60)+' mnt';
+  const tasks=(k.tasks||[]).slice(0,15).map(t=>{const [lb,co]=KST[t.status]||[String(t.status).toUpperCase(),'var(--dim)'];
+    return `<div class="tk"><div class="row"><span class="pill" style="color:${co};border-color:${co}"><i style="background:${co}"></i>${lb}</span><span class="m">${ago(toMs(t.completed_at||t.started_at||t.created_at))} lalu</span></div>`+
+    `<div class="t">${esc(t.title)}</div><div class="m">${esc(t.created_by||'?')} → <b style="color:var(--tx)">${esc(t.assignee||'belum ada')}</b>${t.duration_s!=null?' · '+dur(t.duration_s):''}${t.run&&t.run.error?' · <span style="color:var(--r)">'+esc(t.run.error)+'</span>':''}</div>`+
+    (t.run&&t.run.summary?`<div class="m" style="margin-top:4px">${esc(t.run.summary)}</div>`:'')+'</div>'}).join('');
+  const evs=(k.events||[]).filter(e=>EVL[e.kind]).slice(0,12).map(e=>`<div class="ev"><b>${esc(e.assignee||e.created_by||'?')}</b> ${EVL[e.kind]} · ${ago(toMs(e.at))} lalu</div>`).join('');
+  el.innerHTML=(k.demo?'<div class="note" style="margin:0 0 6px">Demo · data simulasi</div>':'')+(k.stale?`<div class="note" style="color:var(--y);margin:0 0 6px">Data lama (koneksi: ${esc(k.stale)})</div>`:'')+svg+`<div class="kc">${chips}</div>`+
+    `<h2>Papan tugas</h2>${tasks||'<div class="empty">Belum ada tugas Kanban.</div>'}`+(evs?`<h2>Aktivitas</h2>${evs}`:'')+
+    `<p class="note">Garis hijau bergerak = ada tugas siap/berjalan untuk agent itu. Tugas dibuat lewat Kanban; hirarki CEO → divisi ditentukan di aplikasi.</p>`;
+}
+
 /* ================= nav & settings ================= */
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
-  if(S.tab==='office'){resize()}quotaVisibility();renderData();if(pollNow)pollNow()});
+  if(S.tab==='office'){resize()}quotaVisibility();corpVisibility();renderData();if(pollNow)pollNow()});
 function markAnim(){$$('#c-anim button').forEach(b=>{const on=b.dataset.v===(THEMES[S.cfg.anim]?S.cfg.anim:'kantor');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
 $('#c-anim').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cfg.anim=b.dataset.v;saveCfg();markAnim()});
 function fillSet(){markAnim();$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-surl').value=S.cfg.surl;$('#c-skey').value='';$('#c-int').value=S.cfg.int}

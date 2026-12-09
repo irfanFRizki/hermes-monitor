@@ -37,6 +37,7 @@ ENVFILE = Path('/root/hermes-bridge/.env')
 CAPACITOR_ORIGIN = os.environ.get('CAPACITOR_ORIGIN', '*')
 ALLOWED = {
     '/hermes/api/status', '/hermes/api/sessions', '/hermes/api/profiles', '/hermes/api/analytics/usage', '/hermes/api/cron/jobs',
+    '/hermes/api/kanban',
     '/router/api/usage/stats', '/router/api/usage/request-details', '/router/api/usage/chart', '/router/api/quota'
 }
 ALLOWED_QUERY_PARAMS = {
@@ -45,6 +46,7 @@ ALLOWED_QUERY_PARAMS = {
     '/hermes/api/analytics/usage': set(),
     '/hermes/api/status': set(),
     '/hermes/api/cron/jobs': set(),
+    '/hermes/api/kanban': {'status', 'assignee', 'limit'},
     '/router/api/usage/stats': {'start', 'end', 'period'},
     '/router/api/usage/request-details': {'page', 'pageSize', 'model'},
     '/router/api/usage/chart': {'granularity', 'period'},
@@ -626,6 +628,40 @@ def _refresh_profiles():
     PROFILES = ('default',) + tuple(sorted(p.name for p in profiles_dir.iterdir() if p.is_dir() and not p.name.startswith('.'))) if profiles_dir.is_dir() else ('default',)
 
 
+def _self_check_kanban():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / 'kanban.db'
+        db = sqlite3.connect(path)
+        db.executescript("""
+        CREATE TABLE tasks(id TEXT PRIMARY KEY,title TEXT NOT NULL,assignee TEXT,created_by TEXT,status TEXT NOT NULL,
+          priority INTEGER DEFAULT 0,created_at INTEGER,started_at INTEGER,completed_at INTEGER,last_heartbeat_at INTEGER,current_run_id INTEGER);
+        CREATE TABLE task_runs(id INTEGER PRIMARY KEY,task_id TEXT,profile TEXT,outcome TEXT,summary TEXT,error TEXT);
+        CREATE TABLE task_events(id INTEGER PRIMARY KEY,task_id TEXT,kind TEXT,created_at INTEGER);
+        INSERT INTO task_runs VALUES(1,'t_1','openwrt-dev','completed','ok token=abc123 selesai',NULL);
+        INSERT INTO tasks VALUES('t_1','Cek uptime','openwrt-dev','user','done',0,100,110,210,NULL,1);
+        INSERT INTO tasks VALUES('t_2','Bangun UI','android-dev','default','running',1,300,310,NULL,320,NULL);
+        INSERT INTO tasks VALUES('t_3','Lama','manajer','user','archived',0,1,2,3,NULL,NULL);
+        INSERT INTO task_events VALUES(1,'t_1','created',100),(2,'t_1','heartbeat',150),(3,'t_2','claimed',305);
+        """)
+        db.commit(); db.close()
+        out = _build_kanban(path)
+        assert out['counts']['done'] == 1 and out['counts']['running'] == 1 and out['counts']['archived'] == 1
+        assert [t['id'] for t in out['tasks']] == ['t_2', 't_1']
+        t1 = [t for t in out['tasks'] if t['id'] == 't_1'][0]
+        assert t1['duration_s'] == 100 and 'abc123' not in t1['run']['summary'] and '[redacted]' in t1['run']['summary']
+        assert {p['profile']: p['assigned'] for p in out['profiles']} == {'openwrt-dev': 1, 'android-dev': 1}
+        assert all(e['kind'] != 'heartbeat' for e in out['events']) and len(out['events']) == 2
+        assert [t['id'] for t in _build_kanban(path, status='done')['tasks']] == ['t_1']
+        assert [t['id'] for t in _build_kanban(path, assignee='android-dev')['tasks']] == ['t_2']
+        assert len(_build_kanban(path, limit=1)['tasks']) == 1
+        assert _build_kanban(Path(d) / 'nope.db') is None
+        assert _get_kanban_cached({'status': ['evil']})[1]['error'] == 'invalid status'
+        assert _get_kanban_cached({'assignee': ['a b;']})[1]['error'] == 'invalid assignee'
+        assert _get_kanban_cached({'limit': ['x']})[1]['error'] == 'invalid limit'
+    assert validate_request('/hermes/api/kanban?status=done&limit=10').path == '/hermes/api/kanban'
+
+
 def _self_check_profiles():
     global _LOG_CACHE
     _refresh_profiles()
@@ -1081,6 +1117,140 @@ def _get_cached(path):
         return payload, None
 
 
+# ---- Kanban (read-only) untuk tab "Perusahaan" ----
+KANBAN_DB = Path(os.environ.get('HERMES_KANBAN_HOME') or ROOT) / 'kanban.db'
+KANBAN_STATUSES = ('triage', 'todo', 'scheduled', 'ready', 'running', 'blocked', 'review', 'done', 'archived')
+KANBAN_TTL_S = 3.0
+KANBAN_MAX_LIMIT = 200
+KANBAN_EVENT_LIMIT = 40
+_KANBAN_ASSIGNEE_RE = re.compile(r'^[A-Za-z0-9_.-]{1,64}$')
+_REDACT_RE = re.compile(r'(?i)(bearer\s+\S+|(?:password|token|authorization|api[_-]?key|secret)\s*[:=]\s*\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+)')
+_kanban_lock = threading.Lock()
+_kanban_cache = {}
+
+
+def _redact(value, limit):
+    if value is None:
+        return None
+    return _REDACT_RE.sub('[redacted]', str(value))[:limit]
+
+
+def _kanban_cols(db, table):
+    try:
+        return {r[1] for r in db.execute(f'PRAGMA table_info({table})')}
+    except sqlite3.Error:
+        return set()
+
+
+def _build_kanban(db_path, status=None, assignee=None, limit=50):
+    """Ringkasan board Kanban dari SQLite (mode=ro). Mengembalikan dict atau None jika DB tidak ada."""
+    db_path = Path(db_path)
+    if not db_path.exists():
+        return None
+    limit = max(1, min(int(limit), KANBAN_MAX_LIMIT))
+    db = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True, timeout=SESSION_DB_TIMEOUT)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA busy_timeout=500')
+        tcols, rcols, ecols = _kanban_cols(db, 'tasks'), _kanban_cols(db, 'task_runs'), _kanban_cols(db, 'task_events')
+        if not {'id', 'title', 'status'} <= tcols:
+            return {'error': 'unexpected kanban schema'}
+        def col(name, alias=None, table='t'):
+            return f'{table}.{name} AS {alias or name}' if name in (tcols if table == 't' else rcols) else f'NULL AS {alias or name}'
+        join = 'LEFT JOIN task_runs r ON r.id = t.current_run_id' if 'current_run_id' in tcols and rcols else ''
+        run_sel = ', '.join([col('profile', 'run_profile', 'r'), col('outcome', 'run_outcome', 'r'),
+                             col('summary', 'run_summary', 'r'), col('error', 'run_error', 'r')]) if join else \
+                  'NULL AS run_profile, NULL AS run_outcome, NULL AS run_summary, NULL AS run_error'
+        task_sel = ', '.join(col(c) for c in ('id', 'title', 'assignee', 'created_by', 'status', 'priority',
+                                              'created_at', 'started_at', 'completed_at', 'last_heartbeat_at'))
+        where, args = ['t.status != ?'], ['archived']
+        if status:
+            where, args = ['t.status = ?'], [status]
+        if assignee:
+            where.append('t.assignee = ?'); args.append(assignee)
+        order = 'COALESCE(t.completed_at, t.started_at, t.created_at) DESC' if 'created_at' in tcols else 't.id DESC'
+        rows = db.execute(f'SELECT {task_sel}, {run_sel} FROM tasks t {join} WHERE {" AND ".join(where)} '
+                          f'ORDER BY {order} LIMIT ?', args + [limit]).fetchall()
+        counts = {k: 0 for k in KANBAN_STATUSES}
+        for st, n in db.execute('SELECT status, COUNT(*) FROM tasks GROUP BY status'):
+            if st in counts:
+                counts[st] = n
+        tasks = []
+        for d in map(dict, rows):
+            started, done = d.get('started_at'), d.get('completed_at')
+            tasks.append({
+                'id': d['id'], 'title': _redact(d['title'], 160), 'assignee': d.get('assignee'),
+                'created_by': d.get('created_by'), 'status': d['status'], 'priority': d.get('priority') or 0,
+                'created_at': d.get('created_at'), 'started_at': started, 'completed_at': done,
+                'last_heartbeat_at': d.get('last_heartbeat_at'),
+                'duration_s': int(done - started) if isinstance(done, (int, float)) and isinstance(started, (int, float)) else None,
+                'run': {'profile': d.get('run_profile'), 'outcome': d.get('run_outcome'),
+                        'summary': _redact(d.get('run_summary'), 240), 'error': _redact(d.get('run_error'), 160)}
+                       if d.get('run_profile') or d.get('run_summary') or d.get('run_error') else None,
+            })
+        profiles = {}
+        for r in db.execute('SELECT assignee, status, started_at, completed_at, created_at FROM tasks '
+                            "WHERE assignee IS NOT NULL AND status != 'archived'"):
+            who = r['assignee']
+            p = profiles.setdefault(who, {'profile': who, 'assigned': 0, 'done': 0, 'running': 0, 'blocked': 0,
+                                          'last_active': 0, '_dur': []})
+            p['assigned'] += 1
+            if r['status'] == 'done': p['done'] += 1
+            elif r['status'] == 'running': p['running'] += 1
+            elif r['status'] == 'blocked': p['blocked'] += 1
+            ts = r['completed_at'] or r['started_at'] or r['created_at'] or 0
+            p['last_active'] = max(p['last_active'], ts)
+            if r['completed_at'] and r['started_at']:
+                p['_dur'].append(r['completed_at'] - r['started_at'])
+        plist = []
+        for p in profiles.values():
+            dur = p.pop('_dur')
+            p['avg_duration_s'] = int(sum(dur) / len(dur)) if dur else None
+            plist.append(p)
+        plist.sort(key=lambda x: -x['last_active'])
+        events = []
+        if {'task_id', 'kind', 'created_at'} <= ecols:
+            for e in db.execute('SELECT e.task_id, e.kind, e.created_at, t.assignee, t.created_by FROM task_events e '
+                                'LEFT JOIN tasks t ON t.id = e.task_id '
+                                "WHERE e.kind != 'heartbeat' ORDER BY e.created_at DESC LIMIT ?", (KANBAN_EVENT_LIMIT,)):
+                events.append({'task_id': e['task_id'], 'kind': e['kind'], 'at': e['created_at'],
+                               'assignee': e['assignee'], 'created_by': e['created_by']})
+        return {'ts': int(time.time()), 'board': 'default', 'counts': counts, 'profiles': plist,
+                'tasks': tasks, 'events': events}
+    finally:
+        db.close()
+
+
+def _get_kanban_cached(query_params):
+    status = (query_params.get('status') or [None])[0]
+    assignee = (query_params.get('assignee') or [None])[0]
+    try:
+        limit = int((query_params.get('limit') or ['50'])[0])
+    except ValueError:
+        return None, {'error': 'invalid limit'}
+    if status is not None and status not in KANBAN_STATUSES:
+        return None, {'error': 'invalid status'}
+    if assignee is not None and not _KANBAN_ASSIGNEE_RE.match(assignee):
+        return None, {'error': 'invalid assignee'}
+    key = (status, assignee, max(1, min(limit, KANBAN_MAX_LIMIT)))
+    with _kanban_lock:
+        hit = _kanban_cache.get(key)
+        if hit and time.monotonic() - hit[0] < KANBAN_TTL_S:
+            return copy.deepcopy(hit[1]), None
+        try:
+            data = _build_kanban(KANBAN_DB, status, assignee, key[2])
+        except (sqlite3.Error, OSError):
+            data = None
+            if hit:
+                return copy.deepcopy(hit[1]), None
+        if data is None:
+            return None, {'error': 'kanban unavailable'}
+        if len(_kanban_cache) >= 8:
+            _kanban_cache.pop(min(_kanban_cache, key=lambda k: _kanban_cache[k][0]), None)
+        _kanban_cache[key] = (time.monotonic(), data)
+        return copy.deepcopy(data), None
+
+
 _ROUTER_CREDENTIAL_LOCK = threading.Lock()
 _ROUTER_COOKIE = None
 _ROUTER_LOCK = threading.Lock()
@@ -1140,6 +1310,11 @@ class Handler(BaseHTTPRequestHandler):
             if len(q) >= 20: return self.reply(429)
             q.append(now); _hits[ip] = q
         try:
+            if path == '/hermes/api/kanban':
+                payload, err = _get_kanban_cached(parse_qs(parsed.query))
+                if err:
+                    return self.reply(400 if err['error'].startswith('invalid') else 503, err)
+                return self.reply(200, payload)
             if path.startswith('/hermes/'):
                 payload, err = _get_cached(path)
                 if err:
@@ -1232,6 +1407,7 @@ if not ROUTER_PASSWORD:
 if __name__ == '__main__' and '--self-check' in sys.argv:
     _self_check()
     _self_check_profiles()
+    _self_check_kanban()
     raise SystemExit(0)
 
 
