@@ -111,7 +111,7 @@ input:focus{outline:1px solid var(--g)}
 <div id="app">
   <header>
     <h1>HERMES<span>/</span>MONITOR<button id="update-badge" aria-label="Pembaruan tersedia">•</button></h1>
-    <div class="links"><span id="lh"><i></i>hermes</span><span id="lr"><i></i>9router</span></div>
+    <div class="links"><span id="lh"><i></i>hermes</span></div>
   </header>
   <main>
     <section class="view on" id="v-office">
@@ -125,22 +125,6 @@ input:focus{outline:1px solid var(--g)}
     </section>
     <section class="view" id="v-corp"><div id="corp"><div class="empty">Memuat…</div></div></section>
     <section class="view" id="v-cards"><div class="grid" id="cards"></div></section>
-    <section class="view" id="v-router">
-      <div class="kpis" id="kpis"></div>
-      <h2>Pemakaian harian</h2>
-      <div class="prov">
-        <div class="row"><div class="chips" id="ch-period"><button class="chip on" data-v="7d">7 hari</button><button class="chip" data-v="30d">30 hari</button></div>
-        <div class="chips" id="ch-metric"><button class="chip on" data-v="cost">Biaya</button><button class="chip" data-v="tokens">Token</button><button class="chip" data-v="requests">Request</button></div></div>
-        <div id="chart"></div>
-      </div>
-      <h2>Raspberry Pi</h2><div id="sys"></div>
-      <h2>Provider</h2><div id="provs"></div>
-    </section>
-    <section class="view" id="v-quota">
-      <div class="row"><h2 style="margin-top:4px">Kuota per koneksi</h2><button class="chip" id="quota-refresh">Refresh</button></div>
-      <div class="note" id="quota-age">Demo · cache belum diperbarui</div>
-      <div class="prov" id="quota-lowest" hidden></div><div id="quotas"></div>
-    </section>
     <section class="view" id="v-set">
       <label style="margin-top:2px">Animasi tab Kantor</label>
       <div class="chips" id="c-anim"><button class="chip" data-v="kantor">Kantor</button><button class="chip" data-v="gudang">Gudang</button><button class="chip" data-v="angkasa">Luar angkasa</button><button class="chip" data-v="radar">Radar</button></div>
@@ -154,32 +138,22 @@ input:focus{outline:1px solid var(--g)}
       <input type="text" id="c-hurl" placeholder="http://192.168.1.1:9119" autocapitalize="off" autocorrect="off">
       <label>Token sesi Hermes (kosong = otomatis)</label>
       <input type="password" id="c-htok">
-      <label>URL 9router (mode langsung)</label>
-      <input type="text" id="c-rurl" placeholder="http://192.168.1.1:20128" autocapitalize="off" autocorrect="off">
-      <label>Password dashboard 9router (atau token JWT)</label>
-      <input type="password" id="c-rtok">
       <label>Cloudflare Access Client ID (opsional)</label>
       <input type="text" id="c-cfid" placeholder="client-id" autocomplete="off" autocapitalize="off">
       <label>Cloudflare Access Client Secret (opsional, kosong = pertahankan)</label>
       <input type="password" id="c-cfsec" autocomplete="new-password">
-      <label>URL statistik Raspi (opsional)</label>
-      <input type="text" id="c-surl" placeholder="http://192.168.1.1:8800" autocapitalize="off" autocorrect="off">
-      <label>Key statistik Raspi (kosong = pertahankan)</label>
-      <input type="password" id="c-skey" autocomplete="new-password">
       <label>Interval refresh (detik)</label>
       <input type="number" id="c-int" min="1" max="60">
       <button class="btn" id="b-save">SIMPAN &amp; TERAPKAN</button>
       <button class="btn alt" id="b-test">TES KONEKSI</button>
       <div id="msg"></div>
-      <p class="note">Mode bridge membaca metadata sesi secara read-only dan meneruskan data 9router. Bridge dibatasi ke LAN; jangan publikasikan portnya.</p>
+      <p class="note">Mode bridge membaca metadata sesi secara read-only dan data Kanban. Bridge dibatasi ke LAN; jangan publikasikan portnya.</p>
     </section>
   </main>
   <nav id="nav">
     <button data-t="office" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Kantor</button>
     <button data-t="corp"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5M12 12v4.5"/></svg>Tim</button>
     <button data-t="cards"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Agen</button>
-    <button data-t="router"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>Router</button>
-    <button data-t="quota"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-8m4 8V4"/></svg>Kuota</button>
     <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l-2-1.5 2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Setelan</button>
   </nav>
 </div>
@@ -216,13 +190,12 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.len
 const toMs=v=>{if(v==null)return 0;if(typeof v==='number')return v<1e12?v*1000:v;const t=Date.parse(v);return isNaN(t)?0:t};
 const COL={working:'#39ff88',idle:'#35d0ff',error:'#ff4d5e',offline:'#55636e'};
 
-const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',rurl:'',rtok:'',int:15,cfid:'',cfsec:'',surl:'',skey:'',anim:'kantor'};
+const DEF={demo:true,bridge:false,burl:'',bkey:'',hurl:'',htok:'',int:15,cfid:'',cfsec:'',anim:'kantor'};
 function loadCfg(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('hm_cfg')||'{}'))}catch(e){return {...DEF}}}
 function saveCfg(){try{localStorage.setItem('hm_cfg',JSON.stringify(S.cfg))}catch(e){}}
 
 const S={cfg:loadCfg(),tab:'office',agents:new Map(),
-  router:{req:0,tin:0,tout:0,cost:0,rpm:0,providers:[],recent:[],lastKey:null},
-  link:{h:'demo',r:'demo'},packets:[],flash:{}};
+  link:{h:'demo'}};
 
 /* ================= demo engine ================= */
 const DEMO_AGENTS=[
@@ -230,14 +203,11 @@ const DEMO_AGENTS=[
   ['reviewer','cek kode (read-only)','if/kimi-k2-thinking'],['android-dev','aplikasi Android','kr/claude-sonnet-4.5'],
   ['openwrt','router Raspi 4B','glm/glm-4.6'],['rea','agency_agents','gemini/2.5-flash']];
 const DEMO_TOOLS=['membaca Sheets PL MLN…','menjalankan terminal: opkg update','menulis Code.gs','git push origin main','mencari di web…','menganalisis log watchdog','membuat laporan stok','review diff 214 baris','build APK via Actions','mengirim pesan ke Telegram'];
-const DEMO_PROV=[['kiro','kr'],['iflow','if'],['gemini','gemini'],['glm','glm'],['openrouter','or']];
 function demoInit(){
   S.agents.clear();
   DEMO_AGENTS.forEach(([n,r,m],i)=>S.agents.set(n,{id:n,name:n,role:r,state:i<2?'working':'idle',model:m,tokens:rnd(8e3,9e4)|0,msgs:rnd(4,60)|0,
     tool:i<2?pick(DEMO_TOOLS):'',last:Date.now(),
     sessions:Array.from({length:3},(_,j)=>({title:pick(DEMO_TOOLS),model:m,tokens:rnd(1e3,3e4)|0,msgs:rnd(2,30)|0,last:Date.now()-j*rnd(6e5,5e6)})),hist:Array.from({length:30},()=>rnd(0,900)|0),until:Date.now()+rnd(3e3,9e3),errUntil:0}));
-  S.router.providers=DEMO_PROV.map(([n,p])=>({id:n,name:n,prefix:p,state:'idle',reqs:rnd(20,300)|0,quota:rnd(25,95)|0,latency:rnd(300,1800)|0}));
-  S.router.req=1280;S.router.tin=412e3;S.router.tout=98e3;S.router.cost=3.42;S.router.recent=[];
 }
 function demoTick(){
   const now=Date.now();let busy=0;
@@ -254,21 +224,13 @@ function demoTick(){
     if(a.hist.length>30)a.hist.shift();
     a.last=a.state==='working'?now:a.last;
   }
-  const rp=S.router.providers;rp.forEach(p=>{if(p.state==='active'&&Date.now()-(S.flash[p.id]||0)>1500)p.state='idle'});
-  S.router.rpm=Math.round(busy*rnd(4,9));
 }
 function demoRequest(a){
-  const p=pick(S.router.providers);const err=Math.random()<.06;
-  const tin=rnd(300,4000)|0,tout=rnd(50,900)|0,lat=rnd(300,2600)|0;
-  p.reqs++;p.latency=lat;p.state=err?'error':'active';p.quota=Math.max(2,p.quota-rnd(0,.4));
-  S.router.req++;S.router.tin+=tin;S.router.tout+=tout;S.router.cost+=(tin+tout)*0.000003;
-  S.router.recent.unshift({prov:p.name,model:a.model,status:err?429:200,lat,tok:tin+tout});S.router.recent.length=Math.min(S.router.recent.length,24);
-  if(err&&Math.random()<.5){a.state='error';a.tool='429: rate limit, fallback…';a.errUntil=Date.now()+rnd(3e3,5e3)}
-  spawnPacket(a.id,p.name,err);
+  if(Math.random()<.03){a.state='error';a.tool='sesi gagal, mencoba ulang…';a.errUntil=Date.now()+rnd(3e3,5e3)}
 }
 
 /* ================= live adapters ================= */
-const HTOK={},RAUTH={};
+const HTOK={};
 const isJwt=t=>/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t||'');
 const clean=b=>b.replace(/\/+$/,'');
 /* Hermes: token sesi dashboard disuntik ke HTML; pertahankan marker lama sebagai fallback */
@@ -282,32 +244,22 @@ async function hermesToken(base,force){
   if(!m)throw new Error('token sesi tidak ada di halaman dashboard (isi manual di Setelan)');
   return HTOK[base]=m[1];
 }
-/* 9router: login password -> cookie auth_token (dan token JSON jika ada); atau tempel JWT langsung */
-async function routerLogin(base,pw){
-  if(isJwt(pw)){RAUTH[base]=pw;return}
-  const r=await fetch(clean(base)+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({password:pw}),credentials:'include'});
-  if(!r.ok)throw new Error('login 9router gagal (HTTP '+r.status+')');
-  let j=null;try{j=await r.json()}catch(e){}
-  const t=j&&(j.token||j.accessToken||j.access_token);if(t)RAUTH[base]=t;
-}
 async function jget(base,path,token,kind,retry,statusOut){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);
   try{
     const h={Accept:'application/json'};
-    if(S.cfg.bridge){h.Authorization='Bearer '+S.cfg.bkey;base=clean(S.cfg.burl);path=(kind==='router'?'/router':'/hermes')+path;}
+    if(S.cfg.bridge){h.Authorization='Bearer '+S.cfg.bkey;base=clean(S.cfg.burl);path='/hermes'+path;}
     else if(kind==='hermes'&&path!=='/api/status'){const t=await hermesToken(base,retry);h['X-Hermes-Session-Token']=t;h.Authorization='Bearer '+t}
-    else if(kind==='router'){const t=RAUTH[base]||(isJwt(token)?token:'');if(t)h.Authorization='Bearer '+t}
     else if(token)h.Authorization='Bearer '+token;
     if(S.cfg.bridge&&S.cfg.cfid){h['CF-Access-Client-Id']=S.cfg.cfid}
     if(S.cfg.bridge&&S.cfg.cfsec){h['CF-Access-Client-Secret']=S.cfg.cfsec}
     const start=performance.now();
     let r;
-    try{r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:!S.cfg.bridge&&kind==='router'?'include':'same-origin'})}
+    try{r=await fetch(clean(base)+path,{headers:h,signal:ctl.signal,credentials:'same-origin'})}
     finally{if(statusOut)statusOut.duration=Math.round(performance.now()-start)}
     if(statusOut)statusOut.status=r.status;
     if(r.status===401&&!retry&&!S.cfg.bridge){
       if(kind==='hermes'&&path!=='/api/status'&&!S.cfg.htok)return await jget(base,path,token,kind,true,statusOut);
-      if(kind==='router'&&token){await routerLogin(base,token);return await jget(base,path,token,kind,true,statusOut)}
     }
     if(!r.ok)throw new Error(r.status===403?'ditolak Cloudflare Access, cek service token':'HTTP '+r.status+(r.status===401?' (butuh login/token)':''));
     return await r.json()}
@@ -349,60 +301,19 @@ async function pollHermes(){
     S.link.h='ok';
   }catch(e){S.link.h='bad';S.hErr=e.message}
 }
-async function pollRouter(){
-  const base=S.cfg.bridge?(S.cfg.rurl||S.cfg.burl):S.cfg.rurl;if(!base){S.link.r='off';return}
-  try{
-    const [st,rd,an]=await Promise.all([jget(base,'/api/usage/stats?period=24h',S.cfg.rtok,'router').catch(()=>jget(base,'/api/usage/stats',S.cfg.rtok,'router').catch(()=>null)),
-      jget(base,'/api/usage/request-details?page=1&pageSize=20',S.cfg.rtok,'router').catch(()=>null),
-      jget(base,'/api/analytics/usage',S.cfg.rtok,'router').catch(()=>null)]);
-    const usage=st||an;if(!usage)throw new Error('usage endpoints unavailable');
-    const R=S.router;
-    R.req=num(usage,'totalRequests','total_requests','requests');
-    R.tin=num(usage,'totalPromptTokens','promptTokens','inputTokens','prompt_tokens');
-    R.tout=num(usage,'totalCompletionTokens','completionTokens','outputTokens','completion_tokens');
-    R.cost=num(usage,'totalCost','cost','costEstimate');
-    const bp=usage.byProvider||usage.by_provider||usage.providers||{};
-    const list=Array.isArray(bp)?bp:Object.entries(bp).map(([k,v])=>({name:k,...(typeof v==='object'?v:{requests:v})}));
-    const old=new Map(R.providers.map(p=>[p.id,p]));
-    const qm=providerQuotaMap();
-    R.providers=list.map(p=>{const id=p.name||p.provider||p.id;const o=old.get(id)||{};
-      return {id,name:id,reqs:num(p,'requests','totalRequests','count'),quota:qm.has(id)?qm.get(id):(p.quota!=null?+p.quota:(o.quota!=null?o.quota:-1)),latency:num(p,'avgLatency','latency')||o.latency||0,state:o.state||'idle'}});
-    const rec=arr(rd).slice(0,24).map(r=>({prov:r.provider||r.providerId||'?',model:r.model||'',profile:r.profile_guess||'',status:+(r.status||r.statusCode||200),lat:num(r,'latency','latencyMs','duration'),tok:num(r,'totalTokens','tokens')||(num(r,'promptTokens','prompt_tokens')+num(r,'completionTokens','completion_tokens')),key:r.id||r.timestamp||r.createdAt}));
-    if(rec.length){
-      const newest=rec[0].key;
-      if(R.lastKey&&newest!==R.lastKey){
-        for(const r of rec){if(r.key===R.lastKey)break;
-          if(r.profile&&S.agents.has(r.profile))spawnPacket(r.profile,r.prov,r.status>=400);
-          else spawnHubPacket(r.prov,r.status>=400)}
-      }
-      R.lastKey=newest;R.recent=rec;
-    }
-    R.rpm=R.recent.filter(r=>true).length?Math.min(R.recent.length,20):0;
-    S.link.r='ok';
-  }catch(e){S.link.r='bad';S.rErr=e.message}
-}
-
 /* ================= polling loop ================= */
 let pollTimer=null,pollNow=null;
 function restart(){
-  clearInterval(pollTimer);resetExtra();S.open=null;S.packets=[];quotaCache=null;quotaVisibility();
-  if(S.cfg.demo){S.link.h=S.link.r='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
-  S.agents.clear();S.router.providers=[];S.router.recent=[];S.router.lastKey=null;
+  clearInterval(pollTimer);S.open=null;
+  if(S.cfg.demo){S.link.h='demo';demoInit();pollTimer=setInterval(()=>{demoTick();renderData()},1000);renderData();return}
+  S.agents.clear();
   const go=async()=>{
-    const visible = (S.tab==='router'||S.tab==='office') && document.visibilityState==='visible';
-    await Promise.all([pollHermes(), visible ? pollRouter() : Promise.resolve()]);
+    await pollHermes();
     renderData();
   };
   pollNow=go;
   go();pollTimer=setInterval(go,Math.max(1,S.cfg.int)*1000);
 }
-
-/* ================= packets ================= */
-function spawnPacket(agentId,provName,err){
-  if(S.packets.length>40)return;
-  S.packets.push({a:agentId,p:provName,t:0,err:!!err,sp:rnd(.45,.7)});
-}
-function spawnHubPacket(provName,err){if(S.packets.length<40)S.packets.push({a:'',p:provName,t:.5,err:!!err,sp:rnd(.45,.7),hub:true})}
 
 /* ================= office canvas ================= */
 const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1,lay=null;
@@ -416,10 +327,9 @@ function layout(){
   const cols=W<300?2:3,rows=Math.max(1,Math.ceil(list.length/cols)),zoneH=H*.54,cw=W/cols,ch=zoneH/Math.max(rows,2);
   const pos={};list.forEach((a,i)=>{pos[a.id]={x:cw*(i%cols)+cw/2,y:34+ch*Math.floor(i/cols)+ch*.58}});
   const hub={x:W/2,y:H*.66};
-  const pr=S.router.providers.slice(0,6),pp={};
-  pr.forEach((p,i)=>{pp[p.name]={x:W*(i+.5)/pr.length,y:H*.9,p}});
-  return {list,pos,hub,pp,u:Math.max(2,Math.min(3.4,cw/48)),key:list.map(a=>a.id).join()+'|'+pr.map(p=>p.name).join()};
+  return {list,pos,hub,u:Math.max(2,Math.min(3.4,cw/48)),key:list.map(a=>a.id).join()};
 }
+function hubStat(){let n=0,t=0;for(const a of S.agents.values()){n++;t+=a.tokens||0}return n+' agent · '+fmt(t)+' tok'}
 function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill()}
 function drawAgent(a,c,u,t){
   const col=COL[a.state]||COL.idle,h=hue(a.name),skin='#f1c9a5',hair=`hsl(${h},55%,38%)`,shirt=`hsl(${(h+40)%360},45%,${a.state==='offline'?25:42}%)`;
@@ -456,17 +366,9 @@ function drawHub(hub,u,t,busy){
   const w=Math.min(W*.5,u*54),h=u*13,x=hub.x-w/2,y=hub.y-h/2;
   const g=ctx.createRadialGradient(hub.x,hub.y,5,hub.x,hub.y,w*.8);g.addColorStop(0,`rgba(53,208,255,${.1+busy*.04})`);g.addColorStop(1,'rgba(53,208,255,0)');ctx.fillStyle=g;ctx.fillRect(hub.x-w,hub.y-w,w*2,w*2);
   rr(x,y,w,h,u*2,'#10171d');ctx.strokeStyle='#35d0ff88';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,u*2):ctx.rect(x,y,w,h);ctx.stroke();
-  ctx.textAlign='left';ctx.fillStyle='#35d0ff';ctx.font=`700 ${u*3.8}px 'Space Mono',monospace`;ctx.fillText('9ROUTER',x+u*3,y+u*5.4);
-  ctx.fillStyle='#6c7d8b';ctx.font=`400 ${u*2.8}px 'Space Mono',monospace`;ctx.fillText(fmt(S.router.req)+' req · '+fmt(S.router.tin+S.router.tout)+' tok',x+u*3,y+u*10);
+  ctx.textAlign='left';ctx.fillStyle='#35d0ff';ctx.font=`700 ${u*3.8}px 'Space Mono',monospace`;ctx.fillText('HERMES',x+u*3,y+u*5.4);
+  ctx.fillStyle='#6c7d8b';ctx.font=`400 ${u*2.8}px 'Space Mono',monospace`;ctx.fillText(hubStat(),x+u*3,y+u*10);
   const n=8;for(let i=0;i<n;i++){const on=busy&&Math.sin(t*8+i*1.3)>0;ctx.fillStyle=on?'#39ff88':'#1d2a33';ctx.beginPath();ctx.arc(x+w-u*3-i*u*2.6,y+u*4.2,u*.8,0,7);ctx.fill()}
-}
-function drawProvider(p,pos,u,t){
-  const w=Math.min(W/Math.max(S.router.providers.length,1)-6,u*20),h=u*12,x=pos.x-w/2,y=pos.y-h/2,fl=Math.max(0,1-(Date.now()-(S.flash[p.name]||0))/700);
-  const col=p.state==='error'?COL.error:p.state==='active'?COL.working:'#2b3a46';
-  rr(x,y,w,h,u*1.4,'#10171d');ctx.strokeStyle=col;ctx.lineWidth=1+fl*2;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,u*1.4):ctx.rect(x,y,w,h);ctx.stroke();
-  for(let i=0;i<3;i++){ctx.fillStyle=(p.state==='active'&&Math.sin(t*6+i*2)>0)?'#39ff88':'#1d2a33';ctx.fillRect(x+u*1.5,y+u*(1.6+i*2.4),w-u*3,u*1.3)}
-  if(p.quota>=0){ctx.fillStyle='#0c1115';ctx.fillRect(x+u*1.5,y+h-u*2.6,w-u*3,u*1);ctx.fillStyle=p.quota<20?COL.error:p.quota<50?'#ffcf4a':COL.working;ctx.fillRect(x+u*1.5,y+h-u*2.6,(w-u*3)*p.quota/100,u*1)}
-  ctx.fillStyle='#9fb3c2';ctx.textAlign='center';ctx.font=`700 ${Math.max(8,u*2.8)}px 'Space Mono',monospace`;ctx.fillText(p.name.slice(0,9),pos.x,y+h+u*3.6);
 }
 /* ================= tema animasi ================= */
 const font=(px,w)=>`${w||700} ${px}px 'Space Mono',monospace`;
@@ -474,9 +376,6 @@ function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=fil
 function ring(x,y,r,col,w){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.strokeStyle=col;ctx.lineWidth=w||1;ctx.stroke()}
 function box(x,y,w,h,r,col,lw){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.strokeStyle=col;ctx.lineWidth=lw||1;ctx.stroke()}
 function glow(x,y,r,col){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col+'33');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
-const provColor=p=>p.state==='error'?COL.error:p.state==='active'?COL.working:'#2b3a46';
-function quotaBar(p,x,y,w,u){if(p.quota<0)return;ctx.fillStyle='#0c1115';ctx.fillRect(x,y,w,u);ctx.fillStyle=p.quota<20?COL.error:p.quota<50?'#ffcf4a':COL.working;ctx.fillRect(x,y,w*p.quota/100,u)}
-function provName(p,x,y,u){ctx.fillStyle='#9fb3c2';ctx.textAlign='center';ctx.font=font(Math.max(8,u*2.8));ctx.fillText(p.name.slice(0,9),x,y)}
 function zzz(x,y,u,t){ctx.save();ctx.fillStyle=COL.idle;ctx.textAlign='left';[0,1,2].forEach(i=>{const ph=(t*.5+i*.33)%1;ctx.globalAlpha=(1-ph)*.9;ctx.font=font(u*(2.4+i*.8));ctx.fillText('z',x+u*ph*6+i*u,y-ph*u*8)});ctx.restore()}
 /* balon aktivitas dan nama, dipakai semua tema */
 function overlay(a,c,u,cx,bob){
@@ -500,8 +399,7 @@ const THEMES={
 kantor:{title:'HERMES OFFICE',
   bg(t){ctx.strokeStyle='#0f161b';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<W;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=0;y<H;y+=24){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();ctx.fillStyle='#ffffff22';ctx.fillRect(0,H*.78,W,1);
     walker(t,x=>{const y=H*.78,l=Math.sin(t*9)*4;ctx.strokeStyle='#6c7d8b';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x,y-10);ctx.lineTo(x-l,y);ctx.moveTo(x,y-10);ctx.lineTo(x+l,y);ctx.stroke();rr(x-4,y-21,8,12,3,'#3d6b8a');circle(x,y-26,4.5,'#f1c9a5')})},
-  agent:drawAgent,hub:drawHub,provider:drawProvider,
-  packet(x,y,c,u){glow(x,y,u*4,c);circle(x,y,u*1.4,c);circle(x,y,u*.7,'#fff')}},
+  agent:drawAgent,hub:drawHub},
 
 gudang:{title:'HERMES WAREHOUSE',
   bg(t){ctx.strokeStyle='#141c22';ctx.lineWidth=1;ctx.beginPath();for(let y=40;y<H*.55;y+=H*.27){ctx.moveTo(0,y);ctx.lineTo(W,y)}for(let x=8;x<W;x+=W/6){ctx.moveTo(x,24);ctx.lineTo(x,H*.55)}ctx.stroke();
@@ -518,13 +416,9 @@ gudang:{title:'HERMES WAREHOUSE',
     ctx.restore();if(s.idle)zzz(cx,cy-u*10,u,t);ctx.restore();overlay(a,c,u,cx,0)},
   hub(hub,u,t,busy){const w=Math.min(W*.56,u*56),h=u*13,x=hub.x-w/2,y=hub.y-h/2;
     rr(x,y,w,h,u*1.5,'#151d23');box(x,y,w,h,u*1.5,'#ffcf4a88',1.2);
-    ctx.textAlign='left';ctx.fillStyle='#ffcf4a';ctx.font=font(u*3.8);ctx.fillText('9ROUTER',x+u*3,y+u*5);
-    ctx.fillStyle='#6c7d8b';ctx.font=font(u*2.6,400);ctx.fillText(fmt(S.router.req)+' req · '+fmt(S.router.tin+S.router.tout)+' tok',x+u*3,y+u*8.8);
-    for(let i=0;i<w-u*4;i+=u*3.5){const o=busy?(t*u*10)%(u*3.5):0;circle(x+u*2+i+o,y+h-u*1.6,u*.9,'#55636e')}},
-  provider(p,pos,u,t){const w=Math.min(W/Math.max(S.router.providers.length,1)-6,u*20),x=pos.x-w/2,y=pos.y-u*6,col=provColor(p);
-    rr(x,y,w*.68,u*9,u,'#10171d');box(x,y,w*.68,u*9,u,col,1.4);rr(x+w*.7,y+u*3,w*.3,u*6,u,col);
-    circle(x+w*.2,y+u*10,u*1.4,'#55636e');circle(x+w*.8,y+u*10,u*1.4,'#55636e');quotaBar(p,x+u,y+u*6.6,w*.68-u*2,u);provName(p,pos.x,y+u*15,u)},
-  packet(x,y,c,u){rr(x-u*2,y-u*2,u*4,u*4,u*.5,'#b8874a');box(x-u*2,y-u*2,u*4,u*4,u*.5,c,1.5);ctx.fillStyle=c;ctx.fillRect(x-u*.4,y-u*2,u*.8,u*4)}},
+    ctx.textAlign='left';ctx.fillStyle='#ffcf4a';ctx.font=font(u*3.8);ctx.fillText('HERMES',x+u*3,y+u*5);
+    ctx.fillStyle='#6c7d8b';ctx.font=font(u*2.6,400);ctx.fillText(hubStat(),x+u*3,y+u*8.8);
+    for(let i=0;i<w-u*4;i+=u*3.5){const o=busy?(t*u*10)%(u*3.5):0;circle(x+u*2+i+o,y+h-u*1.6,u*.9,'#55636e')}}},
 
 angkasa:{title:'HERMES SPACE',
   bg(t){for(let i=0;i<60;i++){ctx.globalAlpha=.25+.35*Math.abs(Math.sin(t+i));circle((i*97.3)%W,(i*53.7+t*(8+i%3*10))%H,i%7?1:1.7,'#d8e2ea')}ctx.globalAlpha=1;
@@ -548,13 +442,8 @@ angkasa:{title:'HERMES SPACE',
   hub(hub,u,t,busy){glow(hub.x,hub.y,u*24,'#35d0ff');
     ctx.save();ctx.translate(hub.x,hub.y);ctx.scale(1,.32);ctx.setLineDash([u*3,u*2]);ctx.lineDashOffset=busy?-t*40:0;ring(0,0,u*22,'#35d0ff99',u*1.6);ctx.restore();ctx.setLineDash([]);
     circle(hub.x,hub.y,u*7,'#10171d');ring(hub.x,hub.y,u*7,'#35d0ff',1.4);
-    ctx.textAlign='center';ctx.fillStyle='#35d0ff';ctx.font=font(u*2.5);ctx.fillText('9ROUTER',hub.x,hub.y+u*.9);
-    ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.textAlign='left';ctx.fillText(fmt(S.router.req)+' req',hub.x+u*9,hub.y-u*7)},
-  provider(p,pos,u,t){const r=Math.min(W/Math.max(S.router.providers.length,1)/2-4,u*6.5),h=hue(p.name);
-    circle(pos.x,pos.y,r,`hsl(${h},45%,32%)`);const spin=(p.state==='active'?t*2:0)+h;circle(pos.x+Math.cos(spin)*r*.45,pos.y+Math.sin(spin)*r*.3,r*.3,`hsl(${h},55%,48%)`);ring(pos.x,pos.y,r+u,provColor(p),p.state==='idle'?1:2);
-    if(p.state==='active')circle(pos.x+Math.cos(t*4)*(r+u),pos.y+Math.sin(t*4)*(r+u),u,'#fff');
-    quotaBar(p,pos.x-r,pos.y+r+u*2,r*2,u);provName(p,pos.x,pos.y+r+u*6.6,u)},
-  packet(x,y,c,u){glow(x,y,u*5,c);circle(x,y,u*1.2,'#fff');ring(x,y,u*2,c,1.5)}},
+    ctx.textAlign='center';ctx.fillStyle='#35d0ff';ctx.font=font(u*2.5);ctx.fillText('HERMES',hub.x,hub.y+u*.9);
+    ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.textAlign='left';ctx.fillText(hubStat(),hub.x+u*9,hub.y-u*7)}},
 
 radar:{title:'HERMES RADAR',
   bg(t,hub){const x=hub.x,y=hub.y,R=Math.max(W,H)*.85;for(let i=1;i<=6;i++)ring(x,y,R*i/6,'#39ff8814');
@@ -579,16 +468,8 @@ radar:{title:'HERMES RADAR',
       if(q>=0&&q<1){const x=mx+(tx-mx)*q,y=my+(ty-my)*q;ctx.strokeStyle=col+'aa';ctx.lineWidth=u*.8;ctx.beginPath();ctx.moveTo(x-g.x*u*7,y-g.y*u*7);ctx.lineTo(x,y);ctx.stroke();circle(x,y,u*.9,'#fff')}
       if(q>=1&&q<1.4){glow(tx,ty,u*8,col);ring(tx,ty,u*(1+(q-1)*18),col,1.5)}}},
   hub(hub,u,t,busy){glow(hub.x,hub.y,u*22,'#39ff88');circle(hub.x,hub.y,u*7,'#0c1115');ring(hub.x,hub.y,u*7,'#39ff88',1.5);ring(hub.x,hub.y,u*(8.5+(busy?Math.sin(t*6):0)),'#39ff8855');
-    ctx.textAlign='center';ctx.fillStyle='#39ff88';ctx.font=font(u*2.5);ctx.fillText('9ROUTER',hub.x,hub.y+u*.9);
-    ctx.textAlign='left';ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.fillText(fmt(S.router.req)+' req',hub.x+u*10,hub.y-u*5)},
-  provider(p,pos,u,t){const r=Math.min(W/Math.max(S.router.providers.length,1)/2-5,u*5.5),run=p.state==='active',err=p.state==='error';
-    const col=run?'#ff2d3f':err?'#ffcf4a':'#26333d';
-    ctx.save();ctx.globalAlpha=run?1:err?(Math.sin(t*10)>0?1:.35):.4;
-    if(run||err)glow(pos.x,pos.y,r*(2.6+Math.sin(t*8)*.3),col);
-    ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(Math.PI/4+(run?t*2:0));rr(-r*.75,-r*.75,r*1.5,r*1.5,u,run?'#7a0f1a':'#10171d');box(-r*.75,-r*.75,r*1.5,r*1.5,u,col,run?2.5:1.5);ctx.restore();
-    circle(pos.x,pos.y,u*1.6,run?'#ff6b77':err?col:'#55636e');ctx.restore();
-    quotaBar(p,pos.x-r,pos.y+r+u*2,r*2,u);provName(p,pos.x,pos.y+r+u*6.6,u)},
-  packet(x,y,c,u){glow(x,y,u*4,c);ctx.fillStyle=c;ctx.fillRect(x-u,y-u,u*2,u*2)}}
+    ctx.textAlign='center';ctx.fillStyle='#39ff88';ctx.font=font(u*2.5);ctx.fillText('HERMES',hub.x,hub.y+u*.9);
+    ctx.textAlign='left';ctx.fillStyle='#9fb3c2';ctx.font=font(u*2.6,400);ctx.fillText(hubStat(),hub.x+u*10,hub.y-u*5)}}
 };
 
 /* ================= gerak ================= */
@@ -602,7 +483,7 @@ function moved(key,base,fn,u,dt,on){
   const [dx,dy]=fn(m.f);
   return {...base,x:base.x+dx*u*m.amp,y:base.y+dy*u*m.amp};
 }
-/* forklift: bolak-balik dari tempatnya ke 9router, berangkat bawa dus */
+/* forklift: bolak-balik dari tempatnya ke hub, berangkat bawa dus */
 function drive(a,base,hub,u,dt){
   const on=a.state==='working';let m=PH.get('d:'+a.id);if(!m){m={f:0,amp:0};PH.set('d:'+a.id,m)}
   if(on){if(m.amp<.05)m.f=0;m.f+=dt*1.2}
@@ -618,7 +499,7 @@ function frame(now){
   requestAnimationFrame(frame);if(S.tab!=='office')return;
   const dt=Math.min(.05,(now-lastT)/1000);lastT=now;const t=now/1000;
   if(!W)resize();
-  const k=[...S.agents.values()].map(a=>a.id).sort().join()+'|'+S.router.providers.slice(0,6).map(p=>p.name).join();
+  const k=[...S.agents.values()].map(a=>a.id).sort().join();
   if(!lay||lay.k!==k){lay=layout();lay.k=k;lay.key=undefined}
   ctx.clearRect(0,0,W,H);
   const th=THEMES[S.cfg.anim]||THEMES.kantor;
@@ -626,27 +507,16 @@ function frame(now){
   ctx.fillStyle='#39ff8855';ctx.font=font(10);ctx.textAlign='left';ctx.fillText(th.title,12,18);
   if(!lay.list.length){ctx.fillStyle='#6c7d8b';ctx.textAlign='center';ctx.font="400 12px 'Space Mono',monospace";ctx.fillText(S.cfg.demo?'memuat…':'belum ada sesi Hermes',W/2,H*.3)}
   const busy=lay.list.filter(a=>a.state==='working').length;
-  const fn=MOTION[S.cfg.anim]||still,P={},PP=lay.pp,HUB=lay.hub;
+  const fn=MOTION[S.cfg.anim]||still,P={},HUB=lay.hub;
   for(const a of lay.list)P[a.id]=S.cfg.anim==='gudang'?drive(a,lay.pos[a.id],HUB,lay.u,dt):moved(a.id,lay.pos[a.id],fn,lay.u,dt,a.state==='working');
   // wires
   for(const a of lay.list){const p=P[a.id],on=a.state==='working';
     ctx.strokeStyle=on?'#39ff8866':'#1b252d';ctx.lineWidth=on?1.5:1;ctx.setLineDash(on?[5,5]:[2,6]);ctx.lineDashOffset=on?-t*30:0;
     ctx.beginPath();ctx.moveTo(p.x,p.y+lay.u*6);ctx.bezierCurveTo(p.x,HUB.y-20,HUB.x,HUB.y-40,HUB.x,HUB.y-lay.u*7);ctx.stroke()}
-  for(const n in PP){const q=PP[n];ctx.strokeStyle=q.p.state==='active'?'#35d0ff77':'#1b252d';ctx.setLineDash(q.p.state==='active'?[5,5]:[2,6]);ctx.lineDashOffset=-t*30;
-    ctx.beginPath();ctx.moveTo(HUB.x,HUB.y+lay.u*7);ctx.bezierCurveTo(HUB.x,HUB.y+50,q.x,q.y-70,q.x,q.y-lay.u*6);ctx.stroke()}
   ctx.setLineDash([]);
-  th.hub(HUB,lay.u,t,busy||S.packets.length);
-  for(const n in PP)th.provider(PP[n].p,PP[n],lay.u,t);
+  th.hub(HUB,lay.u,t,busy);
   for(const a of lay.list)th.agent(a,P[a.id],lay.u,t,HUB);
   if(th.fx)for(const a of lay.list)th.fx(a,P[a.id],HUB,lay.u,t);
-  // packets
-  for(let i=S.packets.length-1;i>=0;i--){const p=S.packets[i];p.t+=dt*p.sp;
-    const a=p.hub?null:P[p.a],q=PP[p.p]||PP[Object.keys(PP)[0]];
-    if((!p.hub&&!a)||!q||p.t>=1){if(q){S.flash[p.p]=Date.now();q.p.state=p.err?'error':'active'}S.packets.splice(i,1);continue}
-    const h=HUB,seg=p.hub?false:p.t<.5,s=p.hub?p.t:(seg?p.t*2:(p.t-.5)*2),e=s*s*(3-2*s);
-    const from=seg?{x:a.x,y:a.y+lay.u*6}:{x:h.x,y:h.y+lay.u*7},to=seg?{x:h.x,y:h.y-lay.u*7}:{x:q.x,y:q.y-lay.u*6};
-    const x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e,c=p.err?COL.error:seg?COL.working:COL.idle;
-    th.packet(x,y,c,lay.u)}
 }
 
 /* ================= DOM rendering ================= */
@@ -659,9 +529,9 @@ const LBL={working:'BEKERJA',idle:'STANDBY',error:'ERROR',offline:'OFFLINE'};
 function ago(ms){if(!ms)return'-';const s=Math.max(0,(Date.now()-ms)/1000|0);return s<60?s+' dtk':s<3600?(s/60|0)+' mnt':s<86400?(s/3600|0)+' jam':(s/86400|0)+' hr'}
 function renderData(){
   // header
-  [['lh','h'],['lr','r']].forEach(([id,k])=>{const el=$('#'+id),v=S.link[k];el.className=v==='ok'?'ok':v==='bad'?'bad':v==='demo'?'demo':''});
-  $('#lh').lastChild.textContent=S.link.h==='demo'?'demo':'hermes';$('#lr').lastChild.textContent='9router';$('#lr').style.display=S.link.r==='demo'?'none':'';
-  if(S.tab==='cards')renderCards();else if(S.tab==='router')renderRouter();else if(S.tab==='quota')renderQuota();else if(S.tab==='corp')renderCorp();
+  {const el=$('#lh'),v=S.link.h;el.className=v==='ok'?'ok':v==='bad'?'bad':v==='demo'?'demo':''}
+  $('#lh').lastChild.textContent=S.link.h==='demo'?'demo':'hermes';
+  if(S.tab==='cards')renderCards();else if(S.tab==='corp')renderCorp();
 }
 function renderCards(){
   const list=[...S.agents.values()].sort((a,b)=>({working:0,error:1,idle:2,offline:3}[a.state]-{working:0,error:1,idle:2,offline:3}[b.state])||a.name.localeCompare(b.name));
@@ -678,187 +548,6 @@ function sessionList(a){
   return l.slice(0,20).map(x=>`<div class="sess"><b>${esc(x.title)}</b>${esc(x.model||'-')} · ${fmt(x.tokens)} token · ${fmt(x.msgs)} pesan · ${ago(x.last)} lalu</div>`).join('')+(l.length>20?`<div class="more">+${l.length-20} sesi lama</div>`:'');
 }
 $('#cards').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;S.open=S.open===c.dataset.id?null:c.dataset.id;renderCards()});
-
-/* ================= grafik harian & kondisi Raspi ================= */
-const X={gen:0,period:'7d',metric:'cost',sel:-1,chart:{},sys:null,sysAt:0,sysErr:'',sysBusy:false};
-function resetExtra(){X.gen++;X.chart={};X.sys=null;X.sysAt=0;X.sysErr='';X.sysBusy=false;X.sel=-1}
-async function loadChart(){
-  const per=X.period,gen=X.gen,c=X.chart[per];
-  if(c&&(c.busy||Date.now()-c.at<(c.err?30e3:300e3)))return;
-  const n=per==='7d'?7:30;
-  if(S.cfg.demo){X.chart[per]={at:Date.now(),data:Array.from({length:n},(_,i)=>{const d=new Date(Date.now()-(n-1-i)*864e5),req=rnd(200,1600)|0;return{label:d.toLocaleDateString('id-ID',{day:'numeric',month:'short'}),requests:req,tokens:req*(rnd(300,600)|0),cost:req*rnd(.001,.004)}})};return}
-  const base=S.cfg.bridge?(S.cfg.rurl||S.cfg.burl):S.cfg.rurl;
-  if(!base){X.chart[per]={at:Date.now(),data:[],err:'Isi URL 9router di Setelan.'};return}
-  X.chart[per]={at:0,data:c?c.data:[],busy:true};
-  try{
-    const d=await jget(base,'/api/usage/chart?period='+per,S.cfg.rtok,'router');
-    if(gen!==X.gen)return;
-    if(!Array.isArray(d))throw new Error('format data tidak dikenal');
-    X.chart[per]={at:Date.now(),data:d};
-  }catch(e){
-    if(gen!==X.gen)return;
-    X.chart[per]={at:Date.now(),data:c?c.data:[],err:e.message+(S.cfg.bridge?'. Pastikan bridge meneruskan /router/api/usage/chart':'')};
-  }
-  if(S.tab==='router')renderChart();
-}
-function renderChart(){
-  const c=X.chart[X.period],d=c&&c.data||[],m=X.metric;
-  const show=v=>m==='cost'?'$'+v.toFixed(2):fmt(v)+(m==='tokens'?' token':' request');
-  if(!d.length){$('#chart').innerHTML=`<div class="note">${esc(c&&c.busy?'Memuat…':c&&c.err||'Belum ada riwayat.')}</div>`;return}
-  const v=d.map(x=>+x[m]||0),max=Math.max(...v)||1,sel=X.sel>=0&&X.sel<d.length?X.sel:d.length-1;
-  $('#chart').innerHTML=`<div class="bars">${v.map((n,i)=>`<button data-i="${i}" class="${i===sel?'on':''}" aria-label="${esc(d[i].label)}: ${show(n)}"><i style="height:${n?Math.max(2,n/max*100):0}%"></i></button>`).join('')}</div>
-  <div class="row note"><span>${esc(d[0].label)}</span><span>${esc(d[d.length-1].label)}</span></div>
-  <div class="row note" style="color:var(--tx)"><span>${esc(d[sel].label)}: ${show(v[sel])}</span><span>total ${show(v.reduce((a,b)=>a+b,0))}</span></div>${c.err?`<div class="note" style="color:var(--r)">${esc(c.err)}</div>`:''}`;
-}
-$('#chart').addEventListener('click',e=>{const b=e.target.closest('button');if(b){X.sel=+b.dataset.i;renderChart()}});
-for(const [id,key] of [['#ch-period','period'],['#ch-metric','metric']])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  X[key]=b.dataset.v;X.sel=-1;$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));loadChart();renderChart()});
-
-async function loadSys(){
-  if(S.cfg.demo){X.sys={temp_c:rnd(48,58),cpu_pct:rnd(5,60),mem_used:rnd(1.1,1.6)*1073741824,mem_total:4*1073741824,disk_used:11*1073741824,disk_total:29*1073741824,uptime_s:273600,load1:rnd(.1,1.4)};return}
-  const url=S.cfg.surl;
-  if(!url||X.sysBusy||Date.now()-X.sysAt<5e3)return;
-  const gen=X.gen,ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);X.sysBusy=true;
-  try{
-    const h={Accept:'application/json',Authorization:'Bearer '+S.cfg.skey};
-    if(/^https:/i.test(url)){if(S.cfg.cfid)h['CF-Access-Client-Id']=S.cfg.cfid;if(S.cfg.cfsec)h['CF-Access-Client-Secret']=S.cfg.cfsec}
-    const r=await fetch(clean(url)+'/stats',{headers:h,signal:ctl.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status+(r.status===401?' (key salah)':''));
-    const j=await r.json();if(gen!==X.gen)return;X.sys=j;X.sysErr='';
-  }catch(e){if(gen!==X.gen)return;X.sys=null;X.sysErr=e.message}
-  finally{clearTimeout(to);if(gen===X.gen){X.sysBusy=false;X.sysAt=Date.now()}}
-  if(S.tab==='router')renderSys();
-}
-function renderSys(){
-  const s=X.sys,el=$('#sys');
-  if(!s){el.innerHTML=`<div class="prov"><div class="note">${esc(X.sysErr?'Tidak terjangkau: '+X.sysErr:S.cfg.surl?'Memuat…':'Isi URL statistik Raspi di Setelan.')}</div></div>`;return}
-  const gb=n=>(n/1073741824).toFixed(1)+' GB';
-  const line=(label,text,pct,color)=>`<div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>${label}</span><span>${text}</span></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,pct))}%;background:${color}"></i></div>`;
-  const col=(v,warn,bad)=>v>=bad?'var(--r)':v>=warn?'var(--y)':'var(--g)';
-  const mem=s.mem_total?s.mem_used/s.mem_total*100:0,disk=s.disk_total?s.disk_used/s.disk_total*100:0,up=s.uptime_s|0;
-  el.innerHTML=`<div class="prov">${s.temp_c!=null?line('Suhu',(+s.temp_c).toFixed(1)+' °C',s.temp_c,col(s.temp_c,65,75)):''}${s.cpu_pct!=null?line('CPU',Math.round(s.cpu_pct)+'%',s.cpu_pct,col(s.cpu_pct,70,90)):''}${line('RAM',gb(s.mem_used)+' / '+gb(s.mem_total),mem,col(mem,70,90))}${line('Disk',gb(s.disk_used)+' / '+gb(s.disk_total),disk,col(disk,75,90))}<div class="note">Menyala ${up/86400|0} hr ${up%86400/3600|0} jam · load ${(+s.load1).toFixed(2)}</div></div>`;
-}
-
-let quotaCache=null,quotaTimer=null,quotaLoading=false;
-function providerQuotaMap(){
-  const m=new Map();
-  if(S.cfg.demo)return m;
-  const conns=quotaCache&&Array.isArray(quotaCache.connections)?quotaCache.connections:[];
-  for(const c of conns){
-    if(!c||!c.provider||!c.supported||!c.active||!Array.isArray(c.quotas))continue;
-    for(const q of c.quotas){
-      if(q&&q.remaining_pct!=null&&!isNaN(+q.remaining_pct)){
-        const pct=+q.remaining_pct,cur=m.get(c.provider);
-        if(cur==null||pct<cur)m.set(c.provider,pct);
-      }
-    }
-  }
-  return m;
-}
-function applyQuotaToProviders(){
-  if(S.cfg.demo)return;
-  const m=providerQuotaMap();
-  for(const p of S.router.providers){
-    if(m.has(p.id))p.quota=m.get(p.id);
-  }
-}
-function fmtReset(v){
-  const ms=typeof v==='number'?v:toMs(v);
-  if(!ms)return'';
-  const m=Math.max(0,Math.ceil((ms-Date.now())/60000));
-  return m<60?m+' mnt':m<1440?Math.ceil(m/60)+' jam':Math.ceil(m/1440)+' hr';
-}
-async function refreshQuota(manual){
-  const now=Date.now();
-  if(S.cfg.demo){
-    quotaCache={demo:true,items:S.router.providers.map((p,i)=>({provider:p.name,account:'Akun '+(i+1),remaining:Math.max(0,Math.min(100,Math.round(p.quota))),resetAt:(Math.floor(now/86400000)+1)*86400000})),connections:[],updatedAt:now,err:''};
-    renderQuota();
-    return;
-  }
-  if(!S.cfg.bridge||!S.cfg.burl){
-    quotaCache={demo:false,items:[],connections:[],updatedAt:now,err:'Mode bridge diperlukan untuk kuota live.'};
-    renderQuota();
-    return;
-  }
-  if(quotaLoading&&!manual)return;
-  quotaLoading=true;
-  if(S.tab==='quota')$('#quota-age').textContent='Memuat kuota dari bridge…';
-  try{
-    const res=await jget(S.cfg.burl,'/api/quota',S.cfg.rtok,'router');
-    const connections=res&&Array.isArray(res.connections)?res.connections:[];
-    quotaCache={demo:false,connections,updatedAt:Date.now(),err:''};
-    applyQuotaToProviders();
-  }catch(e){
-    const prev=quotaCache&&!quotaCache.demo?quotaCache.connections:[];
-    quotaCache={demo:false,connections:prev,updatedAt:quotaCache?quotaCache.updatedAt:Date.now(),err:e.message||'Gagal memuat kuota'};
-  }finally{
-    quotaLoading=false;
-    renderQuota();
-    if(S.tab==='router')renderRouter();
-  }
-}
-function renderQuota(){
-  if(S.cfg.demo){
-    if(!quotaCache||!quotaCache.demo)refreshQuota();
-    const items=quotaCache&&quotaCache.items||[];
-    const age=quotaCache?Math.max(0,Math.floor((Date.now()-quotaCache.updatedAt)/1000)):null;
-    $('#quota-age').textContent=age===null?'Demo · belum diperbarui':`Demo · diperbarui ${age} dtk lalu`;
-    const lowest=items.length?items.reduce((a,b)=>a.remaining<=b.remaining?a:b):null,summary=$('#quota-lowest');
-    summary.hidden=!lowest;
-    if(lowest){const color=lowest.remaining<20?'var(--r)':lowest.remaining<=50?'var(--y)':'var(--g)';summary.innerHTML=`<div class="row"><b style="font:700 12px var(--mono)">TERENDAH · ${esc(lowest.provider)}</b><span>${lowest.remaining}% sisa</span></div><div class="bar"><i style="width:${lowest.remaining}%;background:${color}"></i></div>`}
-    $('#quotas').innerHTML=items.length?items.map(x=>{const pct=x.remaining,color=pct<20?'var(--r)':pct<=50?'var(--y)':'var(--g)';return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(x.provider)} · ${esc(x.account)}</b><span class="pill idle"><i></i>DEMO</span></div><div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>Kuota harian</span><span>${pct}% sisa · reset ${fmtReset(x.resetAt)}</span></div><div class="bar"><i style="width:${pct}%;background:${color}"></i></div></div>`}).join(''):'<div class="empty">Belum ada data demo.</div>';
-    return;
-  }
-  const conns=quotaCache&&Array.isArray(quotaCache.connections)?quotaCache.connections:[];
-  const age=quotaCache?Math.max(0,Math.floor((Date.now()-quotaCache.updatedAt)/1000)):null;
-  $('#quota-age').textContent=quotaCache?(quotaCache.err?`Bridge · ${quotaCache.err}`:`Bridge · diperbarui ${age} dtk lalu (${conns.length} koneksi)`):'Bridge · belum diperbarui';
-  let lowest=null;
-  for(const c of conns){
-    if(!c||!c.active||!c.supported||!Array.isArray(c.quotas))continue;
-    for(const q of c.quotas){
-      if(q&&q.remaining_pct!=null&&!isNaN(+q.remaining_pct)){
-        const pct=Math.max(0,Math.min(100,+q.remaining_pct));
-        if(!lowest||pct<lowest.pct)lowest={provider:c.provider,account:c.account||c.id,pct};
-      }
-    }
-  }
-  const summary=$('#quota-lowest');
-  summary.hidden=!lowest;
-  if(lowest){const color=lowest.pct<20?'var(--r)':lowest.pct<=50?'var(--y)':'var(--g)';summary.innerHTML=`<div class="row"><b style="font:700 12px var(--mono)">TERENDAH · ${esc(lowest.provider)} (${esc(lowest.account)})</b><span>${Math.round(lowest.pct)}% sisa</span></div><div class="bar"><i style="width:${lowest.pct}%;background:${color}"></i></div>`}
-  if(!conns.length){
-    $('#quotas').innerHTML=`<div class="empty">${esc((quotaCache&&quotaCache.err)||'Belum ada data kuota koneksi.')}</div>`;
-    return;
-  }
-  const sorted=[...conns].sort((a,b)=>((b.supported&&b.active)?1:0)-((a.supported&&a.active)?1:0)||(b.active?1:0)-(a.active?1:0)||String(a.provider||'').localeCompare(String(b.provider||''))||String(a.account||'').localeCompare(String(b.account||'')));
-  $('#quotas').innerHTML=sorted.map(c=>{
-    const pillCls=c.error?'error':!c.active?'offline':!c.supported?'offline':'working';
-    const pillTxt=c.error?'ERROR':!c.active?'NONAKTIF':!c.supported?'NO QUOTA':'AKTIF';
-    const body=c.error?`<div class="note" style="color:var(--r)">${esc(c.error)}</div>`:
-      (!c.supported||!Array.isArray(c.quotas)||!c.quotas.length)?'<div class="note">Kuota tidak tersedia untuk koneksi ini.</div>':
-      c.quotas.map(q=>{
-        const pct=(q.remaining_pct!=null&&!isNaN(+q.remaining_pct))?Math.max(0,Math.min(100,+q.remaining_pct)):null;
-        const color=pct==null?'#55636e':pct<20?'var(--r)':pct<=50?'var(--y)':'var(--g)';
-        const nums=(q.used!=null&&q.total!=null)?`${fmt(q.used)}/${fmt(q.total)}`:'';
-        const rst=fmtReset(q.reset_at);
-        const right=[pct!=null?Math.round(pct)+'% sisa':'',nums,rst?'reset '+rst:''].filter(Boolean).join(' · ');
-        return `<div class="row" style="margin-top:8px;font:400 11px var(--mono);color:var(--dim)"><span>${esc(q.label||'Kuota')}</span><span>${esc(right)}</span></div>${pct!=null?`<div class="bar"><i style="width:${pct}%;background:${color}"></i></div>`:''}`;
-      }).join('');
-    return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(c.provider)} · ${esc(c.account||c.id)}</b><span class="pill ${pillCls}"><i></i>${pillTxt}</span></div>${body}</div>`;
-  }).join('');
-}
-$('#quota-refresh').onclick=()=>refreshQuota(true);
-function quotaVisibility(){
-  clearInterval(quotaTimer);quotaTimer=null;
-  if(S.tab==='quota'){if(!quotaCache)refreshQuota();quotaTimer=setInterval(()=>{if(S.tab!=='quota'){clearInterval(quotaTimer);quotaTimer=null;return}refreshQuota()},60000)}
-}
-function renderRouter(){
-  loadChart();loadSys();renderChart();renderSys();
-  const R=S.router;
-  $('#kpis').innerHTML=[['request',fmt(R.req)],['token masuk',fmt(R.tin)],['token keluar',fmt(R.tout)],['estimasi biaya','$'+(+R.cost).toFixed(2)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
-  $('#provs').innerHTML=R.providers.length?R.providers.map(p=>{const q=p.quota,c=q<20?'var(--r)':q<50?'var(--y)':'var(--g)';
-    return `<div class="prov"><div class="row"><b style="font:700 13px var(--mono)">${esc(p.name)}</b><span class="pill ${p.state==='error'?'error':p.state==='active'?'working':'idle'}"><i></i>${p.state==='active'?'AKTIF':p.state==='error'?'ERROR':'IDLE'}</span></div>
-    <div class="row" style="margin-top:6px;font:400 11px var(--mono);color:var(--dim)"><span>${fmt(p.reqs)} req</span><span>${p.latency?p.latency+' ms':''}</span><span>${q>=0?Math.round(q)+'% kuota':''}</span></div>${q>=0?`<div class="bar"><i style="width:${q}%;background:${c}"></i></div>`:''}</div>`}).join(''):`<div class="empty">${S.link.r==='bad'?'9router tidak terjangkau.<br>'+esc(S.rErr||''):'Belum ada data provider.'}</div>`;
-}
 
 /* ================= perusahaan (Kanban antar profil) ================= */
 const ROLE={default:'CEO','openwrt-dev':'Infrastruktur','android-dev':'Aplikasi',manajer:'Gudang',email:'Surat','gas-dev':'Apps Script',reviewer:'Reviewer',openwrt:'Infrastruktur',rea:'Spesialis'};
@@ -934,14 +623,14 @@ function renderCorp(){
 /* ================= nav & settings ================= */
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   S.tab=b.dataset.t;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.tab));
-  if(S.tab==='office'){resize()}quotaVisibility();corpVisibility();renderData();if(pollNow)pollNow()});
+  if(S.tab==='office'){resize()}corpVisibility();renderData();if(pollNow)pollNow()});
 function markAnim(){$$('#c-anim button').forEach(b=>{const on=b.dataset.v===(THEMES[S.cfg.anim]?S.cfg.anim:'kantor');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
 $('#c-anim').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cfg.anim=b.dataset.v;saveCfg();markAnim()});
-function fillSet(){markAnim();$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-rurl').value=S.cfg.rurl;$('#c-rtok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-surl').value=S.cfg.surl;$('#c-skey').value='';$('#c-int').value=S.cfg.int}
-function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,rurl:$('#c-rurl').value.trim(),rtok:$('#c-rtok').value.trim()||S.cfg.rtok,cfid:$('#c-cfid').value.trim(),cfsec:$('#c-cfsec').value.trim()||S.cfg.cfsec,surl:$('#c-surl').value.trim(),skey:$('#c-skey').value.trim()||S.cfg.skey,int:+$('#c-int').value||4}}
+function fillSet(){markAnim();$('#c-demo').checked=S.cfg.demo;$('#c-bridge').checked=S.cfg.bridge;$('#c-burl').value=S.cfg.burl;$('#c-bkey').value='';$('#c-hurl').value=S.cfg.hurl;$('#c-htok').value='';$('#c-cfid').value=S.cfg.cfid;$('#c-cfsec').value='';$('#c-int').value=S.cfg.int}
+function readSet(){S.cfg={...S.cfg,demo:$('#c-demo').checked,bridge:$('#c-bridge').checked,burl:$('#c-burl').value.trim(),bkey:$('#c-bkey').value.trim()||S.cfg.bkey,hurl:$('#c-hurl').value.trim(),htok:$('#c-htok').value.trim()||S.cfg.htok,cfid:$('#c-cfid').value.trim(),cfsec:$('#c-cfsec').value.trim()||S.cfg.cfsec,int:+$('#c-int').value||4}}
 $('#b-save').onclick=()=>{readSet();saveCfg();restart();$('#msg').style.color='var(--g)';$('#msg').textContent='Tersimpan. Buka tab Kantor.'};
 $('#b-test').onclick=async()=>{readSet();const m=$('#msg');m.style.color='var(--dim)';m.textContent='Menguji…';let o='',sr=0;
-  for(const [n,u,ps,t,k] of S.cfg.bridge?[['Hermes bridge',S.cfg.burl,['/api/status','/api/profiles'],S.cfg.bkey,'hermes'],['9router bridge',S.cfg.burl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.bkey,'router']]:[['Hermes',S.cfg.hurl,['/api/status','/api/profiles'],S.cfg.htok,'hermes'],['9router',S.cfg.rurl,['/api/usage/stats','/api/usage/request-details?page=1&pageSize=3'],S.cfg.rtok,'router']]){
+  for(const [n,u,ps,t,k] of S.cfg.bridge?[['Hermes bridge',S.cfg.burl,['/api/status','/api/profiles'],S.cfg.bkey,'hermes'],['Kanban bridge',S.cfg.burl,['/api/kanban?limit=1'],S.cfg.bkey,'hermes']]:[['Hermes',S.cfg.hurl,['/api/status','/api/profiles'],S.cfg.htok,'hermes']]){
     if(!u){o+=n+': URL kosong\n';continue}
     for(const p of ps){const st={},started=performance.now();try{const j=await jget(u,p,t,k,false,st);sr++;o+=n+' '+p.split('?')[0]+' status '+st.status+' ('+Math.round(performance.now()-started)+' ms): keys '+Object.keys(Array.isArray(j)?(j[0]||{}):(j||{})).slice(0,8).join(', ')+'\n'}catch(e){o+=n+' '+p.split('?')[0]+' status '+(st.status||'—')+' ('+Math.round(performance.now()-started)+' ms): '+e.message+'\n'}}}
   m.style.color=/ditolak Cloudflare Access/.test(o)?'var(--tx)':(sr?'var(--g)':'var(--tx)');m.textContent=o};

@@ -38,7 +38,6 @@ CAPACITOR_ORIGIN = os.environ.get('CAPACITOR_ORIGIN', '*')
 ALLOWED = {
     '/hermes/api/status', '/hermes/api/sessions', '/hermes/api/profiles', '/hermes/api/analytics/usage', '/hermes/api/cron/jobs',
     '/hermes/api/kanban',
-    '/router/api/usage/stats', '/router/api/usage/request-details', '/router/api/usage/chart', '/router/api/quota'
 }
 ALLOWED_QUERY_PARAMS = {
     '/hermes/api/sessions': {'limit', 'offset'},
@@ -47,10 +46,6 @@ ALLOWED_QUERY_PARAMS = {
     '/hermes/api/status': set(),
     '/hermes/api/cron/jobs': set(),
     '/hermes/api/kanban': {'status', 'assignee', 'limit'},
-    '/router/api/usage/stats': {'start', 'end', 'period'},
-    '/router/api/usage/request-details': {'page', 'pageSize', 'model'},
-    '/router/api/usage/chart': {'granularity', 'period'},
-    '/router/api/quota': set(),
 }
 _lock = threading.Lock()
 _hits = {}
@@ -159,10 +154,14 @@ def _self_check():
     assert _multiplex_decision({'gateway_running': True, 'gateway_mode': 'single', 'gateway_shared_with': ['a']}, 'a') is None
     assert _multiplex_decision([], 'a') is None
     assert validate_request('/hermes/api/status').path == '/hermes/api/status'
-    assert validate_request('/router/api/quota').path == '/router/api/quota'
-    assert validate_request('/router/api/usage/request-details?page=1&pageSize=3').path == '/router/api/usage/request-details'
+    for gone in ('/router/api/quota', '/router/api/usage/stats', '/router/api/usage/request-details', '/router/api/usage/chart'):
+        try:
+            validate_request(gone)
+        except LookupError:
+            pass
+        else:
+            raise AssertionError('9router endpoint masih terbuka: ' + gone)
     for bad in ('/nope', '/hermes/api/status?x=1', '/hermes/api/status#part',
-                '/router/api/quota?x=1',
                 '/hermes/api/sessions?limit=1&limit=2', '/hermes/api/sessions?limit=%GG',
                 '/hermes/api/sessions?' + 'x=' + 'a' * MAX_QUERY_LEN,
                 '/hermes/api/sessions?limit=' + 'a' * (MAX_VALUE_LEN + 1)):
@@ -1073,11 +1072,7 @@ def _start_cache_refresh():
         _first_snapshot_ready.clear()
         _refresh_thread = threading.Thread(target=_cache_refresh_loop, daemon=True)
         _refresh_thread.start()
-    if _quota_refresh_thread is None or not _quota_refresh_thread.is_alive():
-        _quota_refresh_stop.clear()
-        _quota_ready.clear()
-        _quota_refresh_thread = threading.Thread(target=_quota_refresh_loop, daemon=True)
-        _quota_refresh_thread.start()
+    # Polling kuota 9router dimatikan: bridge tidak lagi menghubungi 9router.
 
 
 def _stop_cache_refresh():
@@ -1399,9 +1394,6 @@ def load_key():
 
 
 KEY = load_key()
-ROUTER_PASSWORD = env_value('ROUTER_PASSWORD')
-if not ROUTER_PASSWORD:
-    raise SystemExit('ROUTER_PASSWORD missing')
 
 
 if __name__ == '__main__' and '--self-check' in sys.argv:
