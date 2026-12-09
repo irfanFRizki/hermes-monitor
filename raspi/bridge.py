@@ -37,7 +37,7 @@ ENVFILE = Path('/root/hermes-bridge/.env')
 CAPACITOR_ORIGIN = os.environ.get('CAPACITOR_ORIGIN', '*')
 ALLOWED = {
     '/hermes/api/status', '/hermes/api/sessions', '/hermes/api/profiles', '/hermes/api/analytics/usage', '/hermes/api/cron/jobs',
-    '/hermes/api/kanban',
+    '/hermes/api/kanban', '/hermes/api/model-stats',
 }
 ALLOWED_QUERY_PARAMS = {
     '/hermes/api/sessions': {'limit', 'offset'},
@@ -46,6 +46,7 @@ ALLOWED_QUERY_PARAMS = {
     '/hermes/api/status': set(),
     '/hermes/api/cron/jobs': set(),
     '/hermes/api/kanban': {'status', 'assignee', 'limit'},
+    '/hermes/api/model-stats': set(),
 }
 _lock = threading.Lock()
 _hits = {}
@@ -427,6 +428,23 @@ def _parse_agent_logs():
         except (OSError, ValueError):
             pass
     return entries
+
+
+def _model_stats():
+    path = ROOT / 'profiles' / 'android-dev' / 'logs' / 'agent.log'
+    pattern = re.compile(r'agent\.conversation_loop: API call #\d+: model=(\S+) provider=(\S+)')
+    counts = {}
+    try:
+        with path.open('r', encoding='utf-8', errors='replace') as f:
+            for line in deque(f, maxlen=20000):
+                match = pattern.search(line)
+                if match:
+                    key = match.groups()
+                    counts[key] = counts.get(key, 0) + 1
+    except OSError:
+        pass
+    return [{'model': model, 'provider': provider, 'calls': calls}
+            for (model, provider), calls in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
 def _get_log_entries():
@@ -1305,6 +1323,8 @@ class Handler(BaseHTTPRequestHandler):
             if len(q) >= 20: return self.reply(429)
             q.append(now); _hits[ip] = q
         try:
+            if path == '/hermes/api/model-stats':
+                return self.reply(200, {'models': _model_stats()})
             if path == '/hermes/api/kanban':
                 payload, err = _get_kanban_cached(parse_qs(parsed.query))
                 if err:
