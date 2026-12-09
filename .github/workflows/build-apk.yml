@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node -e "const fs=require('fs'),assert=require('assert');const h=fs.readFileSync('www/index.html','utf8');const a=h.indexOf('<script>'),b=h.indexOf('</script>',a);assert(a>=0&&b>a,'inline script missing');fs.writeFileSync('/tmp/app.js',h.slice(a+8,b));assert(h.includes('/api/analytics/usage'));assert(h.includes('err?429:200'));"
+      - run: node -e "const fs=require('fs'),assert=require('assert');const h=fs.readFileSync('www/index.html','utf8');const a=h.indexOf('<script>'),b=h.indexOf('</script>',a);assert(a>=0&&b>a,'inline script missing');fs.writeFileSync('/tmp/app.js',h.slice(a+8,b));assert(h.includes('/api/status'));assert(h.includes('/api/profiles'));assert(h.includes('/api/kanban'));"
       - run: node --check /tmp/app.js
   build:
     if: github.event_name != 'pull_request'
