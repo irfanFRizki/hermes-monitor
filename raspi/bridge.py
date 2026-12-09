@@ -29,6 +29,8 @@ MAX_BODY = 2 * 1024 * 1024
 QUOTA_MAX_BODY = 200 * 1024
 QUOTA_PROVIDERS_REFRESH_S = 60.0
 QUOTA_CLAUDE_REFRESH_S = 600.0
+# Refresh latar belakang hanya selama aplikasi meminta kuota dalam jendela ini (kurangi beban/koneksi ke 9router)
+QUOTA_IDLE_AFTER_S = 900.0
 _SAFE_CONN_ID_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 _QUOTA_PROVIDERS_URL = 'http://127.0.0.1:20128/api/providers'
 _QUOTA_USAGE_URL_PREFIX = 'http://127.0.0.1:20128/api/usage/'
@@ -780,6 +782,12 @@ def _self_check_profiles():
         else:
             raise AssertionError('forbidden key accepted')
     assert QUOTA_PROVIDERS_REFRESH_S >= 60.0
+    _quota_ready.set(); _quota_last_request[0] = 0.0
+    assert _quota_wanted(1000.0 + QUOTA_IDLE_AFTER_S) is False  # idle: tidak polling
+    _quota_last_request[0] = 1000.0
+    assert _quota_wanted(1000.0 + QUOTA_IDLE_AFTER_S - 1) is True  # baru diminta: polling
+    _quota_ready.clear(); _quota_last_request[0] = 0.0
+    assert _quota_wanted(10 ** 9) is True  # cache belum pernah terisi: isi sekali
     assert QUOTA_CLAUDE_REFRESH_S >= 600.0
     assert QUOTA_MAX_BODY <= 200 * 1024
     print('profile/details/quota safety self-check: OK')
@@ -836,6 +844,8 @@ _quota_cache = {'body': None, 'updated_mono': 0.0, 'details': {}}
 _quota_refresh_thread = None
 _quota_refresh_stop = threading.Event()
 _quota_ready = threading.Event()
+_quota_wake = threading.Event()
+_quota_last_request = [0.0]
 
 # Router endpoint cache: TTL-based snapshot for stats/request-details/chart
 _router_cache_lock = threading.Lock()
@@ -1036,18 +1046,30 @@ def _refresh_quota_cache():
         _quota_ready.set()
 
 
+def _quota_wanted(now=None):
+    """Refresh hanya jika cache belum pernah terisi atau aplikasi meminta kuota baru-baru ini."""
+    now = time.monotonic() if now is None else now
+    return (not _quota_ready.is_set()) or (now - _quota_last_request[0] < QUOTA_IDLE_AFTER_S)
+
+
 def _quota_refresh_loop():
     while not _quota_refresh_stop.is_set():
-        try:
-            _refresh_quota_cache()
-        except Exception:
-            pass
-        _quota_refresh_stop.wait(QUOTA_PROVIDERS_REFRESH_S)
+        if _quota_wanted():
+            try:
+                _refresh_quota_cache()
+            except Exception:
+                pass
+        _quota_wake.wait(QUOTA_PROVIDERS_REFRESH_S)
+        _quota_wake.clear()
 
 
 def _get_quota_cached_body():
+    _quota_last_request[0] = time.monotonic()
     with _quota_lock:
         body = _quota_cache['body']
+        age = time.monotonic() - _quota_cache['updated_mono'] if body is not None else 0.0
+    if age >= QUOTA_PROVIDERS_REFRESH_S:
+        _quota_wake.set()  # cache basi setelah idle: segarkan sekarang
     if body is None:
         _quota_ready.wait(timeout=2.5)
         with _quota_lock:
