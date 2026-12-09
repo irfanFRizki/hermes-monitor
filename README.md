@@ -16,7 +16,7 @@ kantor agen beranimasi, kartu status per agen, panel router, dan sisa kuota per 
 
 | Tab | Isi |
 |---|---|
-| **Kantor** | Animasi agen (maksimal 6) yang terhubung ke 9router dan provider (maksimal 6), dengan paket request bergerak |
+| **Kantor** | Animasi hingga 9 agen (reviewer diprioritaskan) yang terhubung ke 9router dan provider (maksimal 6), dengan paket request bergerak |
 | **Agen** | Status, model, token, jumlah pesan, waktu aktif terakhir, dan grafik kecil pemakaian token. Ketuk kartu untuk melihat daftar sesi |
 | **Router** | Total request, token, estimasi biaya, grafik harian 7/30 hari, kondisi Raspi, serta data per provider |
 | **Kuota** | Sisa kuota dan waktu reset per koneksi, plus ringkasan yang paling sedikit. Data live **hanya di mode bridge** |
