@@ -393,7 +393,7 @@ function resize(){
   cv.width=W*DPR;cv.height=H*DPR;cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);lay=null;
 }
 function layout(){
-  const list=[...S.agents.values()].sort((a,b)=>a.name.localeCompare(b.name)).slice(0,6);
+  const list=[...S.agents.values()].sort((a,b)=>a.name.localeCompare(b.name)).slice(0,9);
   const cols=W<300?2:3,rows=Math.max(1,Math.ceil(list.length/cols)),zoneH=H*.54,cw=W/cols,ch=zoneH/Math.max(rows,2);
   const pos={};list.forEach((a,i)=>{pos[a.id]={x:cw*(i%cols)+cw/2,y:34+ch*Math.floor(i/cols)+ch*.58}});
   const hub={x:W/2,y:H*.66};
