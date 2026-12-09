@@ -53,6 +53,9 @@ ALLOWED_QUERY_PARAMS = {
 _lock = threading.Lock()
 _hits = {}
 UPSTREAM_TIMEOUT = 8
+# Pengambilan pertama bisa memakai login (<=UPSTREAM_TIMEOUT) lalu request data (<=UPSTREAM_TIMEOUT)
+FIRST_FETCH_WAIT_S = UPSTREAM_TIMEOUT * 2 + 2
+ROUTER_CACHE_MAX_KEYS = 12
 MAX_QUERY_LEN = 2048
 MAX_VALUE_LEN = 512
 PERCENT_RE = re.compile(r'%(?![0-9A-Fa-f]{2})')
@@ -798,6 +801,105 @@ _quota_refresh_thread = None
 _quota_refresh_stop = threading.Event()
 _quota_ready = threading.Event()
 
+# Router endpoint cache: TTL-based snapshot for stats/request-details/chart
+_router_cache_lock = threading.Lock()
+_router_cache = {
+    'stats': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 15.0, 'ready': threading.Event()},
+    'request-details': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 8.0, 'ready': threading.Event()},
+    'chart': {'body': None, 'updated_mono': 0.0, 'fetching': False, 'ttl': 60.0, 'ready': threading.Event()},
+}
+
+
+_ROUTER_CACHE_BASE_KEYS = ('stats', 'request-details', 'chart')
+
+
+def _evict_router_cache_locked():
+    """Batasi jumlah entri cache per-query agar tidak tumbuh tanpa batas (dipanggil dengan lock)."""
+    extra = [k for k, v in _router_cache.items() if k not in _ROUTER_CACHE_BASE_KEYS and not v['fetching']]
+    while len(_router_cache) > ROUTER_CACHE_MAX_KEYS and extra:
+        oldest = min(extra, key=lambda k: _router_cache[k]['updated_mono'])
+        extra.remove(oldest)
+        del _router_cache[oldest]
+
+
+def _get_router_cached(cache_key, path, query):
+    """Return endpoint snapshot; concurrent misses wait for the same upstream fetch."""
+    ttl = _router_cache[cache_key]['ttl']
+    key = cache_key + ('?' + query if query else '')
+    with _router_cache_lock:
+        entry = _router_cache.get(key)
+        if entry is None:
+            entry = _router_cache[key] = {
+                'body': None, 'updated_mono': 0.0, 'fetching': False,
+                'ttl': ttl, 'ready': threading.Event(),
+            }
+            _evict_router_cache_locked()
+        if entry['body'] is not None and time.monotonic() - entry['updated_mono'] < ttl:
+            return entry['body']
+        if entry['fetching']:
+            stale = entry['body']
+            ready = entry['ready']
+            owner = False
+        else:
+            entry['fetching'] = True
+            entry['ready'].clear()
+            stale = entry['body']
+            ready = entry['ready']
+            owner = True
+    if not owner:
+        if stale is not None:
+            return stale
+        # Fetch pertama: tunggu event ready sampai pemilik fetch selesai (login + request), bukan timeout tunggal.
+        deadline = time.monotonic() + FIRST_FETCH_WAIT_S
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not ready.wait(timeout=remaining):
+                break
+            with _router_cache_lock:
+                if entry['body'] is not None or not entry['fetching']:
+                    return entry['body']
+            # fetch sebelumnya gagal dan pemilik baru sudah mulai: lanjut menunggu event yang sama
+        with _router_cache_lock:
+            return entry['body']
+    try:
+        status, body = _fetch_router_upstream(path, query)
+        if path == '/router/api/usage/request-details':
+            body = _sanitize_router_details(body)
+        if status == 200:
+            with _router_cache_lock:
+                entry['body'] = body
+                entry['updated_mono'] = time.monotonic()
+        return body if status == 200 else stale
+    except Exception:
+        return stale
+    finally:
+        with _router_cache_lock:
+            entry['fetching'] = False
+            ready.set()
+
+
+def _fetch_router_upstream(path, query):
+    """Fetch router endpoint with serialized login and bounded retry."""
+    global _ROUTER_COOKIE
+    with _ROUTER_LOCK:
+        if not _ROUTER_COOKIE:
+            _ROUTER_COOKIE = _router_login()
+        token = _ROUTER_COOKIE
+    try:
+        return _router_get(path, query, token)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            bounded_read(exc)
+            raise
+        bounded_read(exc)
+        with _ROUTER_LOCK:
+            if _ROUTER_COOKIE == token:
+                _ROUTER_COOKIE = None
+            if not _ROUTER_COOKIE:
+                _ROUTER_COOKIE = _router_login()
+            retry_token = _ROUTER_COOKIE
+        return _router_get(path, query, retry_token)
+
 
 def _router_get_whitelisted(url):
     """Fetch only fixed whitelisted 9router endpoints using cached auth cookie."""
@@ -1056,6 +1158,22 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) > QUOTA_MAX_BODY:
                 return self.reply(502, {'error': 'response too large'})
             return self.send_raw(200, body)
+        
+        # Cache stats, request-details, chart with TTL
+        cache_key = None
+        if path == '/router/api/usage/stats':
+            cache_key = 'stats'
+        elif path == '/router/api/usage/request-details':
+            cache_key = 'request-details'
+        elif path == '/router/api/usage/chart':
+            cache_key = 'chart'
+        
+        if cache_key:
+            cached_body = _get_router_cached(cache_key, path, query)
+            if cached_body is None:
+                return self.reply(503, {'error': 'upstream unavailable', 'retry_after': 1})
+            return self.send_raw(200, cached_body)
+        
         with _ROUTER_LOCK:
             if not _ROUTER_COOKIE:
                 _ROUTER_COOKIE = _router_login()

@@ -6,3 +6,6 @@ android/
 __pycache__/
 .env
 *.key
+
+# backups dibuat saat edit
+*.bak.*
