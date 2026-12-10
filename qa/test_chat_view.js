@@ -17,7 +17,12 @@ assert.match(html, /Clear Chat/);
 assert.match(html, /\.chat-dots i:nth-child\(2\)\{animation-delay:\.15s\}/);
 assert.match(html, /\.chat-dots i:nth-child\(3\)\{animation-delay:\.3s\}/);
 assert.match(html, /prefers-reduced-motion:reduce\)\{\.chat-dots i\{animation:none\}\}/);
-const source = html.match(/const DEMO_MESSAGES=\{[\s\S]*?\n/)[0] + '\n' + html.match(/function agoFull\(ms\)\{[\s\S]*?\n\}/)?.[0] + '\n' + html.match(/function chatProvider\(model\)\{[^\n]*\}/)?.[0] + '\n' + html.match(/function renderChat\(\)\{[\s\S]*?\n\}/)?.[0];
+const source = html.match(/const DEMO_MESSAGES=\{[\s\S]*?\n/)[0] + '\nS.chatMsgCache=new Map();S.chatMsgInflight=new Map();\n' + html.match(/const CHAT_CACHE_TTL=[\s\S]*?\nfunction agoFull\(ms\)/)?.[0].replace(/\nfunction agoFull\(ms\)$/, '') + '\n' + html.match(/function agoFull\(ms\)\{[\s\S]*?\n\}/)?.[0] + '\n' + html.match(/function chatProvider\(model\)\{[^\n]*\}/)?.[0] + '\n' + html.match(/function renderChat\(\)\{[\s\S]*?\n\}/)?.[0];
+const fetchSource = html.match(/function parseISOtoSec\(ts\)\{[\s\S]*?\n\}/)[0] + '\n' + html.match(/async function fetchMessages\(profileId\)\{[\s\S]*?\n\}/)[0];
+assert.match(html, /S\.chatMsgInflight=new Map\(\)/);
+assert.match(html, /S\.chatMsgCache\.clear\(\)/);
+assert.match(html, /parseISOtoSec\(m\.timestamp\)>cut/);
+assert.match(html, /now-cached\.ts<CHAT_CACHE_TTL/);
 assert.ok(source && !source.startsWith('undefined'), 'chat helpers/renderChat() found');
 
 class Element {
@@ -35,7 +40,7 @@ const working = { id: 'p', name: 'profile-one', state: 'working', model: 'kr/cla
 const idle = { id: 'i', name: 'idle-profile', state: 'idle', model: 'ag/model', tokens: 9, last: Date.now() };
 const S = { cfg: { demo: true, bridge: false, burl: '' }, agents: new Map([['p', working], ['i', idle]]), chatRows: new Map(), chatHistory: { p: Array.from({ length: 12 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'msg-' + i, timestamp: i })) } };
 const storage = new Map();
-const context = { S, chatCleared: false, $: () => list, toMs: x => x || 0, chatMode: () => 'think', chatLogo: () => '<svg/>', fmt: n => String(n), localStorage: { getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) }, document: { createElement: () => new Element() } };
+const context = { S, chatCleared: false, $: () => list, toMs: x => x || 0, chatMode: () => 'think', chatLogo: () => '<svg/>', fmt: n => String(n), localStorage: { getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) }, clean: x => x, document: { createElement: () => new Element() } };
 vm.createContext(context);
 vm.runInContext(source, context);
 context.renderChat();
@@ -77,3 +82,36 @@ assert.equal(S.chatRows.has('p'), false, 'profile is removed when no longer work
 assert.equal(S.chatRows.size, 0, 'only working profiles remain');
 assert.equal(list.querySelector('.empty').textContent, 'Tidak ada profil yang sedang bekerja.');
 console.log('PASS: working-only filter, user/assistant bubbles, latest 10 messages, Clear Chat, profile/model/provider/token/timestamp, bounce dots and empty state.');
+
+new vm.Script(fetchSource, { filename: 'chat-fetch.js' });
+vm.runInContext(fetchSource, context);
+(async () => {
+  const now = Date.now();
+  const messages = [
+    { role: 'user', content: 'before clear', timestamp: new Date(now - 20000).toISOString() },
+    { role: 'assistant', content: 'after clear', timestamp: new Date(now + 1000).toISOString() },
+    { role: 'user', content: 'numeric ms', timestamp: now + 2000 },
+    { role: 'assistant', content: 'numeric sec', timestamp: (now + 3000) / 1000 }
+  ];
+  assert.equal(context.parseISOtoSec(messages[0].timestamp), Date.parse(messages[0].timestamp) / 1000);
+  assert.equal(context.parseISOtoSec(now + 2000), (now + 2000) / 1000);
+  assert.equal(context.parseISOtoSec((now + 3000) / 1000), (now + 3000) / 1000);
+  storage.set('hm_chat_cleared_at', String(now / 1000));
+  S.cfg.demo = false; S.cfg.bridge = true; S.cfg.burl = 'http://bridge';
+  S.chatMsgCache = new Map(); S.chatMsgInflight = new Map();
+  let calls = 0, release;
+  context.fetch = () => { calls++; return new Promise(resolve => { release = () => resolve({ ok: true, json: async () => ({ messages }) }); }); };
+  const first = context.fetchMessages('p');
+  const second = context.fetchMessages('p');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 1, 'concurrent requests deduplicate by profile');
+  release();
+  const [fresh, same] = await Promise.all([first, second]);
+  assert.equal(fresh, same);
+  assert.deepEqual(Array.from(fresh, m => m.content), ['after clear', 'numeric ms', 'numeric sec']);
+  assert.equal(S.chatHistory.p.length, 3, 'post-clear fetched messages persist locally');
+  await context.fetchMessages('p');
+  assert.equal(calls, 1, 'cached result suppresses requests within TTL');
+  assert.equal(storage.get('hm_chat'), JSON.stringify(S.chatHistory));
+  console.log('PASS: ISO clear filtering, numeric timestamp normalization, 5s cache and in-flight dedup.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

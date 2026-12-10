@@ -587,18 +587,48 @@ S.chatRows=new Map();
 const DEMO_MESSAGES={manajer:[{role:'user',content:'Tolong cek stok gudang hari ini.'},{role:'assistant',content:'Saya sedang membaca Sheets PL MLN dan menyiapkan rekap stok.'}], 'gas-dev':[{role:'user',content:'Periksa rumus rekap order.'},{role:'assistant',content:'Saya sedang memeriksa Code.gs dan memvalidasi rumus.'}]};
 S.chatHistory=(()=>{try{return JSON.parse(localStorage.getItem('hm_chat')||'{}')}catch(e){return{}}})();
 let chatCleared=localStorage.getItem('hm_chat_cleared')==='1';
+const CHAT_CACHE_TTL=5000;
+S.chatMsgCache=new Map();
+S.chatMsgInflight=new Map();
+function parseISOtoSec(ts){
+  const n=typeof ts==='number'?ts:Number(ts);
+  if(Number.isFinite(n))return Math.abs(n)>1e11?n/1000:n;
+  const ms=Date.parse(ts);
+  return Number.isFinite(ms)?ms/1000:0;
+}
 async function fetchMessages(profileId){
   if(S.cfg.demo||!S.cfg.bridge||!S.cfg.burl)return;
-  try{const u=clean(S.cfg.burl)+'/hermes/api/messages?profile='+encodeURIComponent(profileId)+'&limit=10',r=await fetch(u,{headers:{Accept:'application/json',Authorization:'Bearer '+S.cfg.bkey}});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),cut=Number(localStorage.getItem('hm_chat_cleared_at')||0),incoming=(j.messages||[]).filter(m=>Number(m.timestamp)>cut).slice(-10);if(!Array.isArray(incoming))return;
-    const old=S.chatHistory[profileId]||[],seen=new Set(old.map(m=>m.role+'|'+m.timestamp+'|'+m.content));for(const m of incoming){const item={role:m.role,content:String(m.content||''),timestamp:m.timestamp};const key=item.role+'|'+item.timestamp+'|'+item.content;if(!seen.has(key)){old.push(item);seen.add(key)}}S.chatHistory[profileId]=old.slice(-10);localStorage.setItem('hm_chat',JSON.stringify(S.chatHistory));if(incoming.length)chatCleared=false;
-  }catch(e){console.warn('Chat bridge:',e.message)}
+  const now=Date.now(),cached=S.chatMsgCache.get(profileId);
+  if(cached&&now-cached.ts<CHAT_CACHE_TTL)return cached.data;
+  if(S.chatMsgInflight.has(profileId))return S.chatMsgInflight.get(profileId);
+  let request;request=Promise.resolve().then(async()=>{
+    try{const u=clean(S.cfg.burl)+'/hermes/api/messages?profile='+encodeURIComponent(profileId)+'&limit=10',r=await fetch(u,{headers:{Accept:'application/json',Authorization:'Bearer '+S.cfg.bkey}});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+      const cut=Number(localStorage.getItem('hm_chat_cleared_at')||0);
+      const incoming=(Array.isArray(j.messages)?j.messages:[]).filter(m=>parseISOtoSec(m.timestamp)>cut).slice(-10);
+      const old=S.chatHistory[profileId]||[];
+      const seen=new Set(old.map(m=>m.role+'|'+m.timestamp+'|'+m.content));
+      for(const m of incoming){
+        const item={role:m.role,content:String(m.content||''),timestamp:m.timestamp};
+        const key=item.role+'|'+item.timestamp+'|'+item.content;
+        if(!seen.has(key)){old.push(item);seen.add(key)}
+      }
+      S.chatHistory[profileId]=old.slice(-10);
+      localStorage.setItem('hm_chat',JSON.stringify(S.chatHistory));
+      if(incoming.length)chatCleared=false;
+      S.chatMsgCache.set(profileId,{ts:Date.now(),data:incoming});
+      return incoming;
+    }catch(e){console.warn('Chat bridge:',e.message)}
+    finally{if(S.chatMsgInflight.get(profileId)===request)S.chatMsgInflight.delete(profileId)}
+  });
+  S.chatMsgInflight.set(profileId,request);
+  return request;
 }
 function agoFull(ms){if(!ms)return'—';const s=Math.max(0,(Date.now()-ms)/1000|0);return s<60?s+' detik':s<3600?(s/60|0)+' menit':s<86400?(s/3600|0)+' jam':(s/86400|0)+' hari'}
 function chatProvider(model){if(model==='hermes-combo')return'custom';const p=String(model||'').split('/')[0];return ['ag','kr','gemini','if','glm'].includes(p)?p:'-'}
 function renderChat(){
   const list=$('#chat-list'),agents=[...S.agents.values()].filter(a=>a.state==='working').sort((a,b)=>toMs(b.last)-toMs(a.last)),ids=new Set(agents.map(a=>a.id));
   for(const [id,row] of S.chatRows)if(!ids.has(id)){row.el.remove();S.chatRows.delete(id)}
-  list.innerHTML='';const head=document.createElement('div');head.className='chat-head';head.innerHTML='<button class="chat-clear" type="button">Clear Chat</button>';head.querySelector('button').onclick=()=>{S.chatHistory={};chatCleared=true;localStorage.removeItem('hm_chat');localStorage.setItem('hm_chat_cleared','1');localStorage.setItem('hm_chat_cleared_at',String(Date.now()/1000));renderChat()};list.appendChild(head);
+  list.innerHTML='';const head=document.createElement('div');head.className='chat-head';head.innerHTML='<button class="chat-clear" type="button">Clear Chat</button>';head.querySelector('button').onclick=()=>{S.chatHistory={};S.chatMsgCache.clear();chatCleared=true;localStorage.removeItem('hm_chat');localStorage.setItem('hm_chat_cleared','1');localStorage.setItem('hm_chat_cleared_at',String(Date.now()/1000));renderChat()};list.appendChild(head);
   if(!agents.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Tidak ada profil yang sedang bekerja.';list.appendChild(empty);return}
   for(const a of agents){let row=S.chatRows.get(a.id);const mode='mode-'+chatMode(a),messages=chatCleared?[]:(S.chatHistory[a.id]||(S.cfg.demo?(DEMO_MESSAGES[a.id]||[]):[]));
     if(S.cfg.bridge&&!S.cfg.demo)fetchMessages(a.id);
